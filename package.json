@@ -1,14 +1,31 @@
 {
-  "name": "my-app",
+  "name": "twenty-for-dopame",
   "private": true,
   "type": "module",
   "scripts": {
+    "prepare:native": "node scripts/prepare-native.mjs",
+    "prepare:twenty": "node scripts/prepare-twenty.mjs",
+    "prepare:runtime": "bun run prepare:native && bun run prepare:twenty",
     "dev": "acdev dev",
+    "check": "acdev check --platform linux",
     "build": "acdev build",
-    "check": "acdev check"
+    "package:linux": "sh scripts/package-linux.sh",
+    "test": "node --test test/*.test.mjs",
+    "test:crm": "node e2e/crm-browser.mjs",
+    "test:dopame": "acdev test e2e/workspace.e2e.ts --timeout 900000 --workers 1"
   },
   "devDependencies": {
-    "@acde/api": "https://pkgs.dopame.ai/acdev/0.1.3/acde-api-0.1.3.tar.gz"
+    "@acde/api": "file:./.acde-sdk",
+    "@fontsource/inter": "5.2.8",
+    "@swc/core": "1.7.6",
+    "playwright-core": "1.65.2"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.4.5",
+  "dependencies": {
+    "bcryptjs": "2.4.3",
+    "pg": "8.16.3",
+    "tar": "7.5.11"
+  },
+  "version": "0.31.3",
+  "license": "AGPL-3.0-only"
 }

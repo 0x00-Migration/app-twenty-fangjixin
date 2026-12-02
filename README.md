@@ -1,0 +1,83 @@
+# Twenty for Dopame OS
+
+Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、Twenty server 和后台 worker。账号、客户数据、上传文件和任务队列保存在本机，下次打开时继续使用。[Star Hunter 的 Twenty 项目要求](https://0x00.community/zh-CN/events/star-hunter/projects/)
+
+## 原项目
+
+- 上游为 [twentyhq/twenty](https://github.com/twentyhq/twenty/tree/eeb8fff7076c711063ef5de6e1c717ce7f124047)。`upstream/` 子模块固定在 AGPL 版本 `v0.31.3`，提交 `eeb8fff7076c711063ef5de6e1c717ce7f124047`。原项目许可证见 [LICENSE](LICENSE)。
+- 构建以 Twenty 官方 linux/amd64 镜像的生产依赖和已编译公共模块为基础，镜像摘要为 `sha256:9903c3b1463dffe8abbc3d1cea2d018af7d988d040c947e25623f5baae54d501`。镜像中的源码对应 `d1d4af0c63f18c9da32f7a8952648adf148a91b2`。从该提交到所选标签，前端和 UI 只变更包版本，后端有三个查询相关源文件差异。构建从固定子模块编译这三个文件和下列适配改动，并将设置页的版本改为 `0.31.3`。逐文件校验见 [check-image.cjs](scripts/check-image.cjs)。[上游版本差异](https://github.com/twentyhq/twenty/compare/d1d4af0c63f18c9da32f7a8952648adf148a91b2...v0.31.3)
+
+## 改了什么
+
+- [Redis 套接字补丁](patches/01-redis-unix-socket.patch)让 Twenty 的缓存和 BullMQ 使用同一个私有 Redis 套接字。
+- [前端同源补丁](patches/02-same-origin-front.patch)配合随包生成的 `env-config.js`，让页面向当前来源发起请求。安装目录只读也可以启动。
+- [进程启动补丁](patches/03-service-readiness.patch)让 server 监听应用私有套接字，并由 server、worker 在 Nest 初始化完成后分别报告就绪。
+- [Bun 适配补丁](patches/04-bun-profiler.patch)移除 Sentry 的 V8 原生 CPU profiler。打包时同时把 bcrypt 换为 bcryptjs，sharp 和 libvips 切到 Linux x86_64 glibc 版本。
+- GraphQL 请求适配使 Yoga 能在 Bun 上读取已解析的 JSON 请求。元数据缓存读取响应副本，使原始响应仍可交给页面。工作区创建和自定义字段都会走这条请求路径。[请求处理补丁](patches/runtime/05-graphql-bun-request.patch) · [元数据缓存补丁](patches/06-metadata-response-cache.patch)
+- acdev 把上游 server 和 worker 的启动逻辑编入同一个 `backend/server.js`。管理进程使用该文件启动 `migrate`、`server` 和 `worker` 三个模式。ORM 实体、迁移和运行依赖通过 `backend.files` 分发。原版前端的模块、样式及 Inter 字体作为本地资源放在 `web/`，由 Dopame 渲染器加载。
+- 首次启动校验并展开应用资源，生成本机的登录密钥，初始化数据库，依次运行上游 metadata、core 迁移。后续启动复用资源和业务数据。
+
+## 服务与数据
+
+| 服务 | 随包版本 | 通信与存储 |
+| --- | --- | --- |
+| PostgreSQL | 16.16，pg_graphql 1.5.12 | `$ACDE_APP_SOCKETS/.s.PGSQL.5432`。关闭 TCP，数据在 `$ACDE_APP_DATA/postgres/` |
+| Redis | 7.2.17 | `$ACDE_APP_SOCKETS/redis.sock`。TCP 端口设为 0，AOF 写入 `$ACDE_APP_DATA/redis/` |
+| Twenty | v0.31.3 | 页面连接运行时的 `3000.sock`。初始化期间由 `boot.sock` 提供启动页，server 和 worker 就绪后转接到 `twenty.sock`。上传写入 `$ACDE_APP_DATA/files/` |
+
+发行目标为 Linux x86_64。最终用户使用随包服务，执行构建的机器需要 Docker。原生依赖的校验值在 `scripts/prepare-native.mjs`、`scripts/prepare-graphql.mjs` 和 `scripts/prepare-twenty.mjs` 中。PostgreSQL、pg_graphql、Redis 和依赖的许可证一并分发。
+
+## 构建与复核
+
+在 Linux x86_64 或 Rancher Desktop 的 Linux x86_64 构建环境运行。构建工具为 Bun 1.4.5、Node.js 22 或更新版本、acdev 1.2.3、Docker、Git、curl、patch、make、C 编译器、tar 和 dpkg-deb。首次下载构建材料需要网络。
+
+```sh
+git submodule update --init upstream
+bun install --frozen-lockfile
+bun run prepare:runtime
+bun run test
+acdev check --platform linux
+acdev build
+node scripts/audit-package.mjs
+bun run package:linux
+```
+
+服务测试要以普通用户运行，因为 PostgreSQL 的 initdb 要求数据目录归普通用户所有。CI 从子模块和锁文件重建应用，运行服务测试、官方检查、构建和包审计。审计检查 Linux 程序、同文件启动入口、许可证、归档校验和与企业版目录。
+
+从生成的安装包运行界面回归测试，可以使用下面的命令。Chromium 测试会创建临时数据目录，操作五项功能，然后重启所有服务并用原账号再次登录。已有 Chromium 时，可通过 `CHROME_BIN` 指定其可执行文件。Dopame 的测试使用官方运行器和独立工作区，Linux 无 GPU 的机器需安装 `mesa-vulkan-drivers`。
+
+```sh
+bunx playwright-core install --with-deps chromium
+bun run test:crm
+bun run test:dopame
+```
+
+从源码本地安装可运行 `acdev install`。GitHub Actions 的 Artifacts 提供 `twenty-dopame-v0.31.3-linux-x64.tar.gz`，其中包含 `package.json`、`web/` 和 `backend/`。第一次手动安装时，将压缩包解到一个新的 `~/.local/share/acde/packages/twenty/` 目录，从 Dopame 启动器打开 Twenty 即可。压缩包保留了数据库程序的执行位和共享库的符号链接。
+
+## 核心功能怎么验
+
+1. 打开 Twenty，使用一个新的邮箱和密码注册，在引导页填写工作区和成员姓名。进入工作区后关闭并重新打开，使用同一账号登录。
+2. 在 Companies 创建公司，在 People 创建联系人并选择该公司。在 Opportunities 新建商机，选择同一公司及联系人。重新打开三条记录，检查关联名称。
+3. 在 Opportunities 的看板中将商机从 New 拖到 Meeting。刷新看板并打开商机详情，二者的阶段均应为 Meeting。
+4. 在 Settings → Data model 中选择 Companies，添加文本字段，回到公司详情填值并保存。重新打开公司，字段和值均应保留。
+5. 打开 Companies → Options → Import，选择仓库内的 CSV。在 Select column 中将 `Company label` 映射为 `Name`，点击 Next Step，核对两行预览并 Confirm。回到列表检查两家公司各出现一次。[验收 CSV](e2e/fixtures/companies.csv)
+
+### Rancher 验收记录
+
+2026 年 12 月 3 日在 Rancher Desktop 的 Linux x86_64 容器中断开外网，使用 Chromium 操作随包的 Twenty 原版界面。新账号创建了工作区。公司 `Rancher Harbor`、联系人 `Harbor Contact` 和商机 `Harbor Renewal` 的关联均可重新打开。商机由鼠标从 New 拖到 Meeting。公司新增的文本字段 `Harbor Tier` 保存为 `Gold verified`。两条 CSV 记录分别为 `Harbor Import North` 和 `Harbor Import South`，列表总数从 6 变为 8。
+
+关闭再启动包括 PostgreSQL 和 Redis 在内的整套服务，并退出再登录同一账号后，再次核对了上述数据。还从最终的压缩包解压到空目录，使用全新的浏览器会话重跑并验证了重启持久性。[安装包端到端测试](e2e/crm-browser.mjs)
+
+在 Rancher 的 Ubuntu 24.04 容器中，官方 `acdev check --platform linux`、`acdev build` 和包审计通过。断网后使用 `acdev test` 启动 Dopame 原生窗口，又从空工作区完成五项操作，包括鼠标拖拽、选择 CSV 文件和重开记录复核。[Dopame 原生窗口测试](e2e/workspace.e2e.ts)
+
+## 新功能
+
+本次迁移保留 Twenty 原有的 CRM 功能。新增的部分是离线启动、服务管理和 Dopame 打包适配。
+
+## 总管
+
+总管可通过原版页面的链接、按钮和表单访问 Companies、People、Opportunities 和 Settings。当前版本声明的额外总管 actions 数量为 0。
+
+## AI 工具
+
+使用 OpenAI Codex 进行迁移开发、运行时调试和验收。

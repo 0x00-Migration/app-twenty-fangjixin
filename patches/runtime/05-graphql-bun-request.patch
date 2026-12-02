@@ -1,0 +1,56 @@
+--- a/node_modules/@whatwg-node/server/cjs/utils.js
++++ b/node_modules/@whatwg-node/server/cjs/utils.js
+@@ -174,23 +174,13 @@
+         const request = new RequestCtor(fullUrl, {
+             method: nodeRequest.method,
+             headers: normalizedHeaders,
++            body: JSON.stringify(maybeParsedBody),
+             signal,
+         });
+         if (!request.headers.get('content-type')?.includes('json')) {
+             request.headers.set('content-type', 'application/json; charset=utf-8');
+         }
+-        return new Proxy(request, {
+-            get: (target, prop, receiver) => {
+-                switch (prop) {
+-                    case 'json':
+-                        return async () => maybeParsedBody;
+-                    case 'text':
+-                        return async () => JSON.stringify(maybeParsedBody);
+-                    default:
+-                        return Reflect.get(target, prop, receiver);
+-                }
+-            },
+-        });
++        return request;
+     }
+     // Temporary workaround for a bug in Bun Node compat mode
+     if (globalThis.process?.versions?.bun && isReadable(rawRequest)) {
+--- a/node_modules/@whatwg-node/server/esm/utils.js
++++ b/node_modules/@whatwg-node/server/esm/utils.js
+@@ -152,23 +152,13 @@
+         const request = new RequestCtor(fullUrl, {
+             method: nodeRequest.method,
+             headers: normalizedHeaders,
++            body: JSON.stringify(maybeParsedBody),
+             signal,
+         });
+         if (!request.headers.get('content-type')?.includes('json')) {
+             request.headers.set('content-type', 'application/json; charset=utf-8');
+         }
+-        return new Proxy(request, {
+-            get: (target, prop, receiver) => {
+-                switch (prop) {
+-                    case 'json':
+-                        return async () => maybeParsedBody;
+-                    case 'text':
+-                        return async () => JSON.stringify(maybeParsedBody);
+-                    default:
+-                        return Reflect.get(target, prop, receiver);
+-                }
+-            },
+-        });
++        return request;
+     }
+     // Temporary workaround for a bug in Bun Node compat mode
+     if (globalThis.process?.versions?.bun && isReadable(rawRequest)) {

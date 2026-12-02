@@ -1,0 +1,11 @@
+--- a/packages/twenty-server/src/engine/api/graphql/graphql-config/hooks/use-cached-metadata.ts
++++ b/packages/twenty-server/src/engine/api/graphql/graphql-config/hooks/use-cached-metadata.ts
+@@ -44,7 +44,7 @@
+       const cachedResponse = await config.cacheGetter(cacheKey);
+ 
+       if (!cachedResponse) {
+-        const responseBody = await response.json();
++        const responseBody = await response.clone().json();
+ 
+         if (responseBody.errors) {
+           return;

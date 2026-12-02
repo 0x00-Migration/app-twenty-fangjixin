@@ -1,0 +1,22 @@
+--- a/packages/twenty-server/src/main.ts
++++ b/packages/twenty-server/src/main.ts
+@@ -55,7 +55,8 @@
+     }),
+   );
+ 
+-  await app.listen(process.env.PORT ?? 3000);
++  await app.listen(process.env.TWENTY_HTTP_SOCKET ?? Number(process.env.PORT ?? 3000));
++  process.send?.({ type: 'ready' });
+ };
+ 
+ bootstrap();
+--- a/packages/twenty-server/src/queue-worker/queue-worker.ts
++++ b/packages/twenty-server/src/queue-worker/queue-worker.ts
+@@ -20,6 +20,7 @@
+ 
+     // Inject our logger
+     app.useLogger(loggerService ?? false);
++    process.send?.({ type: 'ready' });
+   } catch (err) {
+     loggerService?.error(err?.message, err?.name);
+ 
