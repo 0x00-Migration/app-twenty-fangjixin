@@ -52,6 +52,17 @@ bun run test:crm
 bun run test:dopame
 ```
 
+Chromium 验收还包含两个可单独运行的用例。`CSV` 在新工作区创建公司的必填数值字段，检查预览能标出空值，补齐后核对三条记录和显式填写的 `0`。`worker` 在另一工作区创建公司，核对后台写入的创建事件、所属公司和操作人，并在公司时间线上查看该事件。
+
+以下命令默认使用 `acdev build` 生成的 `.acde`。若要验证发布包，先将 `TWENTY_PACKAGE_DIR` 设为已经解压、包含 `web/` 和 `backend/` 的目录。
+
+```sh
+node --test --test-name-pattern=CSV e2e/crm-browser.mjs
+node --test --test-name-pattern=worker e2e/crm-browser.mjs
+```
+
+Chromium 验收默认给后端启动、登录页加载和新工作区初始化各 240 秒。Dopame 原生窗口验收默认等待登录页和新工作区各 360 秒。资源受限的本地虚拟机可通过 `TWENTY_TEST_START_TIMEOUT_MS` 调整测试等待时间。
+
 从源码本地安装可运行 `acdev install`。GitHub Actions 的 Artifacts 提供 `twenty-dopame-v0.31.3-linux-x64.tar.gz`，其中包含 `package.json`、`web/` 和 `backend/`。第一次手动安装时，将压缩包解到一个新的 `~/.local/share/acde/packages/twenty/` 目录，从 Dopame 启动器打开 Twenty 即可。压缩包保留了数据库程序的执行位和共享库的符号链接。
 
 ## 核心功能怎么验
@@ -72,7 +83,11 @@ bun run test:dopame
 
 ## 新功能
 
-本次迁移保留 Twenty 原有的 CRM 功能。新增的部分是离线启动、服务管理和 Dopame 打包适配。
+**CSV 导入预览可拦截必填数值空白。** 在原版 v0.31.3 的迁移包 `439e603` 中，公司登记号设为必填且默认值为 `900` 时，导入空单元格会悄悄保存成 `0`。Dopame 版在预览中标出已映射数值列里的空白单元格，确认时提示字段名称。销售可以直接在预览中补值，整批数据会在修正后写入。
+
+在 Rancher 的解压发布包中实测时，独立用例通过工作区元数据接口把 `Registration number` 设为必填，随后从 Companies → Options → Import 导入三家公司，登记号依次为 `101`、空白和 `0`。预览只标出了第二家。首次点击 Confirm，核对公司列表，新增记录为零。返回预览，在空白单元格填入 `102` 并再次确认后，从 PostgreSQL 读回的登记号依次为 `101`、`102`、`0`，每家公司各一条。[验收用例](e2e/crm-browser.mjs)
+
+构建时校验固定版本的前端文件摘要，并把同一份校验模块接入 Twenty 现有的行校验和确认按钮。[导入校验](src/csv-import.mjs) · [打包接入](scripts/apply-csv-preview.mjs)
 
 ## 总管
 

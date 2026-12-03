@@ -6,6 +6,7 @@ test -f "$base/dist/src/queue-worker/queue-worker.js"
 test -f "$base/dist/front/index.html"
 node -e "const p = require('$base/package.json'); if (p.version !== '0.32.0-canary') throw Error('Unexpected upstream dependency manifest '+p.version)"
 node /project/scripts/check-image.cjs
+node /project/scripts/apply-csv-preview.mjs "$base/dist/front/assets"
 cd /app
 for format in cjs esm; do
   cp "/stage/node_modules/@whatwg-node/server/$format/utils.js" "node_modules/@whatwg-node/server/$format/utils.js"

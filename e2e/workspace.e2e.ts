@@ -1,8 +1,11 @@
 import { expect, test } from 'acdev/test'
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
-test('registers a workspace and manages CRM records in the Dopame window', { timeout: 900000, size: [1440, 1000] }, async ({ app, acde }) => {
+const startupTimeout = Number(process.env.TWENTY_TEST_START_TIMEOUT_MS || 360000)
+
+test('registers a workspace and manages CRM records in the Dopame window', { timeout: Math.max(900000, 2 * startupTimeout), size: [1440, 1000] }, async ({ app, acde }) => {
   const window = app!
   const button = (name: string) => window.getByRole('button', { name, exact: true })
   const link = (name: string) => window.getByRole('link', { name, exact: true })
@@ -32,8 +35,18 @@ test('registers a workspace and manages CRM records in the Dopame window', { tim
     }, label), { timeout: 30000 }).toBe(true)
   }
 
-  await expect(button('Continue With Email')).toBeVisible({ timeout: 360000 })
-  await activate(button('Continue With Email'))
+  const signIn = button('Continue With Email')
+  await expect.poll(async () => {
+    try {
+      if (await signIn.isVisible()) return true
+    } catch (error) {
+      // A cold load can outlast the native driver's 30-second snapshot request.
+      if (!(error instanceof Error) || !error.message.includes('did not answer "snapshot"')) throw error
+    }
+    await delay(1500)
+    return false
+  }, { timeout: startupTimeout, message: 'Twenty login appears after a cold start' }).toBe(true)
+  await activate(signIn)
   await visible(input('Email'))
   await input('Email').fill(email)
   await input('Email').press('Enter')
@@ -43,7 +56,7 @@ test('registers a workspace and manages CRM records in the Dopame window', { tim
   await visible(input('Apple'))
   await input('Apple').fill('Harbor Workspace')
   await activate(button('Continue'))
-  await visible(input('Tim'))
+  await expect(input('Tim')).toBeVisible({ timeout: startupTimeout })
   await input('Tim').fill('Harbor')
   await input('Cook').fill('Tester')
   await activate(button('Continue'))
