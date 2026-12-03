@@ -218,3 +218,75 @@ test('worker writes a company creation event to the correct activity timeline', 
   await page.reload()
   await page.getByText('was created by', { exact: true }).waitFor()
 }))
+
+test('company handoff checklist shows the account owner, related contacts and only open deals', () => withWorkspace(async ({ page }) => {
+  const api = (query, variables) => graphql(page, '/graphql', query, variables)
+  const { workspaceMembers } = await api('{ workspaceMembers { edges { node { id name { firstName lastName } } } } }')
+  const owner = workspaceMembers.edges.map(edge => edge.node).find(member => member.name.firstName === 'Harbor' && member.name.lastName === 'Tester')
+  assert.ok(owner)
+  const { account, other, empty } = await api(`mutation($owner: UUID!) {
+    account: createCompany(data: {name: "Handoff Harbor", accountOwnerId: $owner}) { id }
+    other: createCompany(data: {name: "Other Harbor"}) { id }
+    empty: createCompany(data: {name: "Empty Harbor"}) { id }
+  }`, { owner: owner.id })
+  const { contact, openDeal } = await api(`mutation($account: UUID!, $other: UUID!) {
+    contact: createPerson(data: {companyId: $account, name: {firstName: "Mia", lastName: "Porter"}, jobTitle: "Buyer"}) { id }
+    otherContact: createPerson(data: {companyId: $other, name: {firstName: "Other", lastName: "Buyer"}}) { id }
+    openDeal: createOpportunity(data: {companyId: $account, name: "Harbor Renewal", stage: MEETING}) { id }
+    closed: createOpportunity(data: {companyId: $account, name: "Completed Sale", stage: CUSTOMER}) { id }
+    otherDeal: createOpportunity(data: {companyId: $other, name: "Unrelated Sale", stage: NEW}) { id }
+  }`, { account: account.id, other: other.id })
+
+  await page.goto(new URL('/objects/companies', page.url()).href)
+  await recordRow(page, 'Handoff Harbor').getByText('Handoff Harbor', { exact: true }).click()
+  const toggle = page.getByRole('button', named('Handoff checklist'))
+  await toggle.click({ timeout: 20000 })
+  const checklist = page.getByRole('region', named('Handoff checklist'))
+  await checklist.getByRole('heading', named('Handoff Harbor')).waitFor()
+  await checklist.getByText('Harbor Tester', { exact: true }).waitFor()
+  const personLink = checklist.getByRole('link', named('Mia Porter'))
+  await personLink.waitFor()
+  assert.equal(await personLink.getAttribute('href'), '/object/person/' + contact.id)
+  await checklist.getByText('Buyer', { exact: true }).waitFor()
+  const dealLink = checklist.getByRole('link', named('Harbor Renewal'))
+  await dealLink.waitFor()
+  assert.equal(await dealLink.getAttribute('href'), '/object/opportunity/' + openDeal.id)
+  await checklist.getByText('Meeting', { exact: true }).waitFor()
+  assert.deepEqual(await checklist.getByRole('link').allTextContents(), ['Mia Porter', 'Harbor Renewal'])
+  await dealLink.click()
+  await page.waitForURL('**/object/opportunity/' + openDeal.id)
+  assert.equal(await toggle.count(), 0)
+
+  await page.goto(new URL('/object/company/' + empty.id, page.url()).href)
+  await toggle.click()
+  await checklist.getByText('Unassigned', { exact: true }).waitFor()
+  await checklist.getByText('No linked contacts', { exact: true }).waitFor()
+  await checklist.getByText('No open opportunities', { exact: true }).waitFor()
+  assert.equal(await checklist.getByRole('link').count(), 0)
+
+  const suffixes = Array.from({ length: 21 }, (_, i) => String(i + 1).padStart(2, '0'))
+  await api(`mutation($people: [PersonCreateInput!]!, $deals: [OpportunityCreateInput!]!) {
+    createPeople(data: $people) { id }
+    createOpportunities(data: $deals) { id }
+  }`, {
+    people: suffixes.map(n => ({ companyId: empty.id, name: { firstName: 'Buyer', lastName: n } })),
+    deals: suffixes.map(n => ({ companyId: empty.id, name: 'Renewal ' + n, stage: 'NEW' })),
+  })
+  await page.reload()
+  await toggle.click()
+  for (const [section, prefix] of [['Contacts', 'Buyer'], ['Open opportunities', 'Renewal']]) {
+    const group = checklist.getByRole('region', named(section))
+    const links = group.getByRole('link')
+    const more = group.getByRole('button', named('Show more'))
+    await more.waitFor()
+    const firstPage = await links.allTextContents()
+    const expected = suffixes.map(n => prefix + ' ' + n)
+    const missing = expected.filter(name => !firstPage.includes(name))
+    assert.equal(firstPage.length, 20)
+    assert.equal(missing.length, 1)
+    await more.click()
+    await group.getByRole('link', named(missing[0])).waitFor()
+    assert.deepEqual(await links.allTextContents(), expected)
+    assert.equal(await more.count(), 0)
+  }
+}))

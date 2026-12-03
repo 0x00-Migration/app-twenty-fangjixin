@@ -44,6 +44,10 @@ bun run package:linux
 
 服务测试要以普通用户运行，因为 PostgreSQL 的 initdb 要求数据目录归普通用户所有。CI 从子模块和锁文件重建应用，运行服务测试、官方检查、构建和包审计。审计检查 Linux 程序、同文件启动入口、许可证、归档校验和与企业版目录。
 
+2026 年 12 月 3 日在独立临时目录用官方 `acdev 2.0.7` 测试了含交接清单的源代码和已准备好的 Linux 资源。该 CLI 使用自带的 acde。把 Bun 和 Node 从 `PATH` 中移除后，官方后端示例依然能构建出 `backend/server.mjs`。[官方 2.0 变更说明](https://github.com/0x00-Community/acdev/blob/v2.0.7/README.zh-CN.md)
+
+这份 Twenty 迁移包在 macOS x86_64 和 Rancher 的 Linux x86_64 上均通过 2.0.7 的 `acdev check --platform linux`。构建时，2.0.7 拒绝 PostgreSQL 的 `libecpg.so` 符号链接。在测试副本中把库链接替换为同一份库文件，再将项目 SDK 同步到 2.0.7，构建仍停在 Twenty 现有 Bun 入口的 `node:module` 导入。当前发布流程使用上面列出的 1.2.3。
+
 从生成的安装包运行界面回归测试，可以使用下面的命令。Chromium 测试会创建临时数据目录，操作五项功能，然后重启所有服务并用原账号再次登录。已有 Chromium 时，可通过 `CHROME_BIN` 指定其可执行文件。Dopame 的测试使用官方运行器和独立工作区，Linux 无 GPU 的机器需安装 `mesa-vulkan-drivers`。
 
 ```sh
@@ -52,13 +56,14 @@ bun run test:crm
 bun run test:dopame
 ```
 
-Chromium 验收还包含两个可单独运行的用例。`CSV` 在新工作区创建公司的必填数值字段，检查预览能标出空值，补齐后核对三条记录和显式填写的 `0`。`worker` 在另一工作区创建公司，核对后台写入的创建事件、所属公司和操作人，并在公司时间线上查看该事件。
+Chromium 验收还包含三个可单独运行的用例。`CSV` 验证必填数值的导入预览、补值和显式填写的 `0`。`worker` 核对公司创建事件、所属公司、操作人和页面时间线。`company handoff` 在全新工作区核对交接清单、跨公司隔离、已结商机、空清单及分页。
 
 以下命令默认使用 `acdev build` 生成的 `.acde`。若要验证发布包，先将 `TWENTY_PACKAGE_DIR` 设为已经解压、包含 `web/` 和 `backend/` 的目录。
 
 ```sh
 node --test --test-name-pattern=CSV e2e/crm-browser.mjs
 node --test --test-name-pattern=worker e2e/crm-browser.mjs
+node --test --test-name-pattern='company handoff' e2e/crm-browser.mjs
 ```
 
 Chromium 验收默认给后端启动、登录页加载和新工作区初始化各 240 秒。Dopame 原生窗口验收默认等待登录页和新工作区各 360 秒。资源受限的本地虚拟机可通过 `TWENTY_TEST_START_TIMEOUT_MS` 调整测试等待时间。
@@ -82,6 +87,12 @@ Chromium 验收默认给后端启动、登录页加载和新工作区初始化�
 在 Rancher 的 Ubuntu 24.04 容器中，官方 `acdev check --platform linux`、`acdev build` 和包审计通过。断网后使用 `acdev test` 启动 Dopame 原生窗口，又从空工作区完成五项操作，包括鼠标拖拽、选择 CSV 文件和重开记录复核。[Dopame 原生窗口测试](e2e/workspace.e2e.ts)
 
 ## 新功能
+
+**客户负责人交接清单。** 在 Companies 中打开一家公司，展开“客户负责人交接清单”（英文界面为 Handoff checklist）。接手人可以在同一处查看公司名称、当前负责人、关联联系人的职务和主邮箱，以及未结商机的阶段。点击姓名或商机名称即可打开对应记录。联系人和商机分别按每页 20 条加载。公司还没有负责人或关联记录时会显示对应的空状态。
+
+清单复用 Twenty 当前工作区的记录查询和访问权限。默认销售流程的成交阶段为 `CUSTOMER`。如果工作区配置了 `WON`、`LOST`、`CLOSED`、`CLOSED_WON` 或 `CLOSED_LOST`，清单也将这些阶段视为已结。其余阶段和未设置阶段的商机继续显示。实际更换负责人可在公司原有的 Account Owner 字段中操作。[交接清单实现](src/company-handoff.mjs) · [独立界面验收](e2e/crm-browser.mjs)
+
+Rancher 断网验收时，从最终压缩包启动新工作区，在 Handoff Harbor 的清单中看到了负责人 Harbor Tester、联系人 Mia Porter 和处于 Meeting 阶段的 Harbor Renewal。已成交的 Completed Sale 和另一家公司的记录均未出现在清单中。另一个客户先显示未分配负责人和两个空列表，加入 21 个联系人和 21 个未结商机后，分别展开第二页，两组记录均完整且各出现一次。
 
 **CSV 导入预览可拦截必填数值空白。** 在原版 v0.31.3 的迁移包 `439e603` 中，公司登记号设为必填且默认值为 `900` 时，导入空单元格会悄悄保存成 `0`。Dopame 版在预览中标出已映射数值列里的空白单元格，确认时提示字段名称。销售可以直接在预览中补值，整批数据会在修正后写入。
 
