@@ -10,6 +10,7 @@
     "check": "acdev check --platform linux",
     "build": "acdev build",
     "package:linux": "sh scripts/package-linux.sh",
+    "package:dopame": "sh scripts/package-dopame.sh",
     "test": "node --test test/*.test.mjs",
     "test:crm": "node e2e/crm-browser.mjs",
     "test:dopame": "acdev test e2e/workspace.e2e.ts --timeout 900000 --workers 1"

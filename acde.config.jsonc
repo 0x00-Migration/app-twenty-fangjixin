@@ -3,7 +3,7 @@
   "type": "app",
   "id": "twenty",
   "label": "Twenty",
-  "icon": "icon.png",
+  "icon": "team",
   "entry": "/",
   "public": "runtime/web",
   "backend": {

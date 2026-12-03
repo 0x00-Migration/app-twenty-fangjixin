@@ -2,6 +2,30 @@
 
 Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、Twenty server 和后台 worker。账号、客户数据、上传文件和任务队列保存在本机，下次打开时继续使用。[Star Hunter 的 Twenty 项目要求](https://0x00.community/zh-CN/events/star-hunter/projects/)
 
+## 安装与首次启动
+
+在本仓库的 Actions 中，打开目标提交的 **Check and build**，到 **Artifacts** 下载 `twenty-dopame-0.31.3-1-x86_64.pkg.tar.zst`。这是 Linux x86_64 系统包，可以整包安装和重装。另一个 `.tar.gz` 供开发者检查 `acdev build` 生成的原始应用目录。两份产物都包含同一套前端、后端、PostgreSQL 和 Redis。
+
+**在 Mac 上使用 acdev 测试虚拟机**
+
+1. 在已经装有比赛版 `acdev 1.2.3` 的 Mac 上启动 **x86_64** Dopame 虚拟机。下载上面的系统包，再从同一提交下载脚本的原文件。[Mac 图形安装脚本](packaging/Install%20Twenty%20in%20VM.applescript)
+2. 用 macOS 自带的“脚本编辑器”打开脚本，点击工具栏的 ▶ 运行，选择下载的 `.pkg.tar.zst`。使用标准虚拟机时点击“默认虚拟机”。使用独立测试目录时点击“选择目录…”，选择里面有 `run/` 的虚拟机目录。
+3. 看到“安装完成”后，回到 Dopame 启动器搜索 **Twenty**。如果当前会话还没有找到它，注销桌面并重新登录。点击团队图标下的 Twenty，等待注册页出现，然后创建账号和工作区。数据库初始化、迁移和后台服务启动都由应用完成。
+
+**在 Dopame OS 设备上直接安装**
+
+在 2026-11-22 的官方 x86_64 镜像里，系统“文件”双击本地系统包会提示没有对应的程序。直接在这台设备上安装需要管理员在终端执行下面的一条命令。命令使用系统自带的 pacman，工作目录和服务会自动就位。安装后按上面的第 3 步打开应用。
+
+```sh
+sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-1-x86_64.pkg.tar.zst"
+```
+
+系统包安装在 `/usr/share/acde/packages/twenty/`，每个桌面用户的 CRM 数据保存在自己的应用数据目录。已有用户级 Twenty 安装时，Dopame 会优先启动该副本。切换安装方式前先关闭 Twenty，使用原安装工具卸载用户级副本并选择保留数据。开发者从源码构建时也可以用 `acdev install` 安装到当前用户目录。[Dopame 官方安装说明](https://docs.dopame.ai/zh/guide/install/)
+
+### 已知限制
+
+上述镜像的客机桌面缺少本地系统包图形安装入口。Mac 图形脚本依赖宿主机的 acdev 测试通道。工作区的默认 Twenty Logo 已随包分发，离线使用时从应用自身加载。系统启动器显示团队图标，CRM 内显示 Twenty 的品牌图案。
+
 ## 原项目
 
 - 上游为 [twentyhq/twenty](https://github.com/twentyhq/twenty/tree/eeb8fff7076c711063ef5de6e1c717ce7f124047)。`upstream/` 子模块固定在 AGPL 版本 `v0.31.3`，提交 `eeb8fff7076c711063ef5de6e1c717ce7f124047`。原项目许可证见 [LICENSE](LICENSE)。
@@ -29,7 +53,7 @@ Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、T
 
 ## 构建与复核
 
-在 Linux x86_64 或 Rancher Desktop 的 Linux x86_64 构建环境运行。构建工具为 Bun 1.4.5、Node.js 22 或更新版本、acdev 1.2.3、Docker、Git、curl、patch、make、C 编译器、tar 和 dpkg-deb。首次下载构建材料需要网络。
+在 Linux x86_64 或 Rancher Desktop 的 Linux x86_64 构建环境运行。构建工具为 Bun 1.4.5、Node.js 22 或更新版本、acdev 1.2.3、Docker、Git、curl、patch、make、C 编译器、tar 和 dpkg-deb。生成系统包还使用 makepkg、pacman、fakeroot、bsdtar、file 和 zstd。首次下载构建材料需要网络。
 
 ```sh
 git submodule update --init upstream
@@ -40,6 +64,7 @@ acdev check --platform linux
 acdev build
 node scripts/audit-package.mjs
 bun run package:linux
+bun run package:dopame
 ```
 
 服务测试要以普通用户运行，因为 PostgreSQL 的 initdb 要求数据目录归普通用户所有。CI 从子模块和锁文件重建应用，运行服务测试、官方检查、构建和包审计。审计检查 Linux 程序、同文件启动入口、许可证、归档校验和与企业版目录。
@@ -67,8 +92,6 @@ node --test --test-name-pattern='company handoff' e2e/crm-browser.mjs
 ```
 
 Chromium 验收默认给后端启动、登录页加载和新工作区初始化各 240 秒。Dopame 原生窗口验收默认等待登录页和新工作区各 360 秒。资源受限的本地虚拟机可通过 `TWENTY_TEST_START_TIMEOUT_MS` 调整测试等待时间。
-
-从源码本地安装可运行 `acdev install`。GitHub Actions 的 Artifacts 提供 `twenty-dopame-v0.31.3-linux-x64.tar.gz`，其中包含 `package.json`、`web/` 和 `backend/`。第一次手动安装时，将压缩包解到一个新的 `~/.local/share/acde/packages/twenty/` 目录，从 Dopame 启动器打开 Twenty 即可。压缩包保留了数据库程序的执行位和共享库的符号链接。
 
 ## 核心功能怎么验
 

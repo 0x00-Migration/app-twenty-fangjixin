@@ -49,6 +49,18 @@ async function moveCard(page) {
 }
 
 test('five CRM flows persist across a full restart', () => withWorkspace(async ({ page, restartAndLogin }) => {
+  const workspaceName = page.getByText('Harbor Workspace', { exact: true })
+  await workspaceName.waitFor()
+  const logo = await workspaceName.evaluate(async element => {
+    const style = getComputedStyle(element.previousElementSibling).backgroundImage
+    const source = /^url\(["']?(.*?)["']?\)$/.exec(style)?.[1]
+    if (!source || new URL(source).origin !== window.location.origin) return false
+    const image = new Image()
+    image.src = source
+    await image.decode()
+    return image.naturalWidth > 0
+  })
+  assert.ok(logo, 'The navigation header must display its default workspace logo offline')
   const nav = name => page.getByRole('link', named(name)).click()
   const click = name => page.getByText(name, { exact: true }).click()
   const press = name => page.getByRole('button', named(name)).click()

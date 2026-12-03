@@ -9,8 +9,11 @@ const pkg = resolve(process.argv[2] || '.acde')
 const manifest = JSON.parse(await readFile(join(pkg, 'package.json'), 'utf8'))
 const app = manifest.acde.apps.find(app => app.id === 'twenty')
 assert.equal(app?.backend?.entry, '/app/twenty/backend/server.js')
+assert.equal(app.icon, 'team', 'The November Dopame launcher needs its built-in team icon')
 const backend = join(pkg, 'backend')
 const webEntry = await readFile(join(pkg, 'web/assets/index-BqUDOfxQ.js'), 'utf8')
+assert.ok(!webEntry.includes('https://twentyhq.github.io/placeholder-images/workspaces/twenty-logo.png'),
+  'The default workspace logo still requires an external network connection')
 assert.ok(webEntry.includes('from "./dopame-csv-import.js"'), 'The packaged browser entry must load CSV validation')
 assert.ok(webEntry.includes('from "./dopame-company-handoff.js"'), 'The packaged company page must load its handoff checklist')
 const assets = new Map()
@@ -21,6 +24,10 @@ for (const name of ['csv-import', 'company-handoff']) {
   assets.set('front/' + path, { source, chunks: [] })
 }
 assets.set('front/assets/index-BqUDOfxQ.js', { source: Buffer.from(webEntry), chunks: [] })
+const logoPath = 'icons/android/android-launchericon-192-192.png'
+const logo = await readFile(new URL('../icon.png', import.meta.url))
+assert.deepEqual(await readFile(join(pkg, 'web', logoPath)), logo)
+assets.set('front/' + logoPath, { source: logo, chunks: [] })
 await access(join(pkg, 'web/fonts/inter.css'))
 const js = await readFile(join(backend, 'server.js'), 'utf8')
 for (const mode of ['server', 'worker', 'migrate']) assert.ok(js.includes('"' + mode + '"'), mode)

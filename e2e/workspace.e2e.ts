@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const startupTimeout = Number(process.env.TWENTY_TEST_START_TIMEOUT_MS || 360000)
 
-test('registers a workspace and manages CRM records in the Dopame window', { timeout: Math.max(900000, 2 * startupTimeout), size: [1440, 1000] }, async ({ app, acde }) => {
+test('registers a workspace and manages CRM records in the Dopame window', { timeout: Math.max(900000, 2 * startupTimeout) }, async ({ app, acde }) => {
   const window = app!
   const button = (name: string) => window.getByRole('button', { name, exact: true })
   const link = (name: string) => window.getByRole('link', { name, exact: true })
@@ -46,6 +46,7 @@ test('registers a workspace and manages CRM records in the Dopame window', { tim
     await delay(1500)
     return false
   }, { timeout: startupTimeout, message: 'Twenty login appears after a cold start' }).toBe(true)
+  await window.resize(1440, 1000, { timeout: 60000 })
   await activate(signIn)
   await visible(input('Email'))
   await input('Email').fill(email)

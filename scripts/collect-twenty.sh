@@ -8,6 +8,7 @@ node -e "const p = require('$base/package.json'); if (p.version !== '0.32.0-cana
 node /project/scripts/check-image.cjs
 node /project/scripts/apply-csv-preview.mjs "$base/dist/front/assets"
 node /project/scripts/apply-company-handoff.mjs "$base/dist/front/assets"
+node /project/scripts/apply-workspace-logo.mjs "$base/dist/front"
 cd /app
 for format in cjs esm; do
   cp "/stage/node_modules/@whatwg-node/server/$format/utils.js" "node_modules/@whatwg-node/server/$format/utils.js"
