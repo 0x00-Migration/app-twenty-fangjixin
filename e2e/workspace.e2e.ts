@@ -46,7 +46,11 @@ test('registers a workspace and manages CRM records in the Dopame window', { tim
     await delay(1500)
     return false
   }, { timeout: startupTimeout, message: 'Twenty login appears after a cold start' }).toBe(true)
-  await window.resize(1440, 1000, { timeout: 60000 })
+  // The headless runner offers a virtual desktop. A visible device window
+  // uses the dimensions its compositor actually provides.
+  if (process.env.ACDEV_TEST_HEADLESS !== '0') {
+    await window.resize(1440, 1000, { timeout: 60000 })
+  }
   await activate(signIn)
   await visible(input('Email'))
   await input('Email').fill(email)

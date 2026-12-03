@@ -47,15 +47,34 @@ Rancher · Ubuntu x86_64 · 断网 Dopame 原生窗口
 acdev test: 1 test in 1 file: 1 passed, 0 failed
 
 临时设备 · 官方 dopameos-20261122T062717Z-x86_64.from-iso.qcow2 的独立写入层
-普通桌面用户，2 vCPU / 3 GiB。安装前检查系统包数据库；用 macOS 安装脚本的安装函数安装一次。
+普通桌面用户，2 vCPU / 3 GiB。安装前检查系统包数据库。用 macOS 安装脚本的安装函数安装一次。
 acdes 0.1.0.r461.gb423b43-1
 bun 1.4.4-1
 Clean image: Twenty is absent
 twenty-dopame 0.31.3-2
 twenty-dopame: 1522 全部文件，0 缺失文件
 启动器中搜索 Twenty 后打开，普通桌面账号的新建外连在本次检查中被禁用。
+02:59:39 +08:00 点击启动器中的 Twenty。03:00:36 +08:00 本机日志记录 server ready。
 {"status":"ok","info":{},"error":{},"details":{}}
 32231.788 I acde-child-out acde::host::child: [twenty#backend] [twenty] schema migrations completed
 53838.823 I acde-child-out acde::host::child: [twenty#backend] [twenty] worker ready
 56418.395 I acde-child-out acde::host::child: [twenty#backend] [twenty] server ready
 window 1	twenty	"Sign in or Create an account"	pid 1838	800x632+240+58	desk 0	normal,focused
+
+同一台设备的已安装包 · 官方 1.2.3 原生可见窗口，使用设备提供的显示尺寸
+(pass) registers a workspace and manages CRM records in the Dopame window [219460.09ms]
+ 1 pass
+ 0 fail
+ 68 expect() calls
+
+同一台临时设备 · 断网 Chromium 156.0.8078.79 · 已安装的系统包
+数据库和队列均由已安装的 Twenty 启动，浏览器测试工具存放在 /var/tmp，临时工作区写入磁盘。
+✔ five CRM flows run twice on the same workspace and survive two full restarts (588177.919771ms)
+  ✔ weighted forecast separates currencies and reacts to stage changes (25209.339018ms)
+  ✔ renewal warnings create one linked task for the period (33822.001279ms)
+  ✔ decision map records approvers and restricts contacts to the deal company (20703.127864ms)
+  ✔ forecast, renewal task and decision links survive a full restart and renewal advances the period (126624.097452ms)
+✔ sales workbench uses the same workspace after restart (368999.971866ms)
+ℹ pass 6
+ℹ fail 0
+测试结束后再次核对 1,522 个系统包文件，缺失 0 个。

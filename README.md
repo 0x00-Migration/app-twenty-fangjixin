@@ -41,7 +41,9 @@ sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-2-x86_64.pkg.tar.z
 
 上述镜像的客机桌面缺少本地系统包图形安装入口。Mac 图形脚本依赖宿主机的 acdev 测试通道。工作区的默认 Twenty Logo 已随包分发，离线使用时从应用自身加载。系统启动器显示团队图标，CRM 内显示 Twenty 的品牌图案。上游随新工作区创建的示例联系人使用外部头像，断网时这些照片无法加载。
 
-冷启动需要展开运行文件并完成上游数据库迁移。12 月 3 日在 2 核、3 GB 内存的临时虚拟机里，上一版约 6 分钟后显示注册页。与虚拟机并行运行的原生窗口测试曾遇到拖动后 90 秒内未更新列计数，单独重跑后通过。下方记录了本版使用的环境和实测范围。
+冷启动需要展开运行文件并完成上游数据库迁移。12 月 4 日单独运行 2 核、3 GiB 临时虚拟机，从点击 Twenty 到 server 报告就绪约 57 秒。12 月 3 日与其他测试并行时，上一版约 6 分钟才显示注册页，同机的原生窗口测试还曾遇到拖动后 90 秒内未更新列计数，单独重跑后通过。
+
+在 11 月 22 日镜像的可见原生窗口验收中，首次创建工作区时有一帧采样只显示白色内容区。随后工作区导航自动出现，五项操作均完成。两次截图之间的连续空白时长尚未测定。
 
 ## 原项目
 
@@ -69,7 +71,7 @@ sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-2-x86_64.pkg.tar.z
 | Redis | 7.2.17 | `$ACDE_APP_SOCKETS/redis.sock`。TCP 端口设为 0，AOF 写入 `$ACDE_APP_DATA/redis/` |
 | Twenty | v0.31.3 | 页面连接运行时的 `3000.sock`。初始化期间由 `boot.sock` 提供启动页，server 和 worker 就绪后转接到 `twenty.sock`。上传写入 `$ACDE_APP_DATA/files/` |
 
-现场需要额外安装的应用服务为 **0 个**。数据库、扩展、缓存、队列和默认字体都来自应用包。系统包声明的运行环境是 Dopame 自带的 `acdes` 和 `bun`。本次 x86_64 系统包约 118 MiB，安装文件约 169 MiB，首次启动还会在用户数据目录展开 Twenty 运行文件。[系统包定义](packaging/PKGBUILD)
+现场需要额外安装的应用服务为 **0 个**。数据库、扩展、缓存、队列和默认字体都来自应用包。系统包声明的运行环境是 Dopame 自带的 `acdes` 和 `bun`，11 月 22 日测试镜像自带 Bun 1.4.4。本次 x86_64 系统包约 118 MiB，安装文件约 169 MiB，首次启动还会在用户数据目录展开 Twenty 运行文件。[系统包定义](packaging/PKGBUILD)
 
 重建所需工具和命令见下文。[构建与复核](#build-check)
 
@@ -107,11 +109,16 @@ sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-2-x86_64.pkg.tar.z
 | 环境与对象 | 运行和复核结果 |
 | --- | --- |
 | 11 月 22 日官方 x86_64 临时镜像 · 系统安装与桌面启动 | 新建独立写入层，安装前查无 Twenty。Mac 安装脚本将本版系统包一次装入镜像，系统文件检查为 1,522 项、缺失 0 项。限制普通桌面用户的外部连接后，从启动器打开 Twenty，迁移完成，server 和 worker 就绪，应用套接字返回 `status: ok`，窗口显示 **Continue With Email**。[设备原生窗口截图](docs/verification/dopame-1122.png) |
+| 同一镜像 · 已安装的系统包 · Dopame 原生窗口 | 临时测试目录中的官方 1.2.3 驱动直接打开 `/usr/share/acde/packages/twenty`，在设备实际窗口中完成五项核心操作。返回看板后，Meeting 卡片仍关联 Rancher Harbor 和 Harbor Contact。重开公司详情可见 Gold verified。[设备上的看板、公司和联系人](docs/verification/dopame-1122-board.png) |
+| 同一镜像 · 已安装的系统包 · 断网 Chromium | 使用临时测试工具操作系统包中的 Twenty，在 Harbor Workspace 完成两轮业务操作，两次关闭并重启全部应用服务和浏览器。第二次登录后，原工作区的两家公司、两位联系人、Meeting 阶段、两个自定义字段值以及四条 CSV 记录逐项通过。在另注册的工作区中按名称查不到第一轮的公司。[镜像内第二次重启后的看板](docs/verification/two-rounds-board.png) |
+| 同一镜像 · 三项新增销售功能 | 预测随看板拖动从 35000 CNY 更新为 65000 CNY，美元项为 325 USD。又一次完整重启后，概率、续约任务和两条决策关系都能读回。完成本期续约后原任务为 Done，客户移出本期清单。[对应测试输出](docs/verification/2026-12-04.txt) |
 | Rancher Desktop · Linux x86_64 构建 | 官方 `acdev check --platform linux`、`acdev build` 和 14 项服务与业务规则测试通过。审计检查了 Twenty 归档的 60,955 项、同一打包入口的启动模式、随包服务及许可证。系统包解压后的应用文件与构建目录逐项一致。 |
 | Rancher Desktop · Ubuntu x86_64 · 断网 Dopame 原生窗口 | 官方 `acdev test` 实际打开应用，从新账号完成五项操作。窗口内拖动商机、用文件选择器导入 CSV，再次打开看板和公司详情，仍显示 Meeting 及 Gold verified。用例通过。[原生窗口用例](e2e/workspace.e2e.ts) |
 | Rancher Desktop · 断网 Chromium · 系统包 | 在同一工作区完成上表两轮业务操作，每轮重启浏览器、server、worker、PostgreSQL 和 Redis 后重新登录。第二次重启仍看到两张 Meeting 卡片、两位关联联系人、两项自定义字段的原值，以及四条各出现一次的导入记录。独立注册的第二个工作区查不到第一家公司的记录。[两轮界面验收](e2e/crm-browser.mjs) |
 | 同一系统包 · 独立回归 | CSV 的必填数值从 `101 / 空白 / 0` 补成 `101 / 102 / 0` 后才写入。公司创建事件由 worker 写入正确的活动时间线。交接清单显示负责人及未结商机，21 个联系人和 21 个未结商机翻页后都能找到。[独立用例](e2e/crm-browser.mjs) |
 | Rancher Desktop · 断网 Chromium · 三项销售扩展 | 调整销售概率、建立两条决策关系、创建续约跟进后再次完整重启。手动设置的两个概率、金额、联系人关系和原任务链接均保留。完成续约后原任务状态为 Done，客户离开本期清单。[各项入口与实包截图](#feature-check) |
+
+两轮 Chromium 用例遇到渲染器崩溃、未处理的页面异常或意外弹窗会立即失败。每个交互在正式设备上的响应时间，以及「优秀」档的一次装好、数据保留与运行稳定性，均由主办方按最终版本实测。[浏览器验收设置](e2e/packaged-workspace.mjs) · [官方质量等级说明](https://0x00.community/zh-CN/events/star-hunter/)
 
 <a id="feature-check"></a>
 
@@ -233,7 +240,7 @@ node --test --test-name-pattern=worker e2e/crm-browser.mjs
 node --test --test-name-pattern='company handoff' e2e/crm-browser.mjs
 ```
 
-Chromium 验收默认给后端启动、登录页加载和新工作区初始化各 240 秒。Dopame 原生窗口验收默认等待登录页和新工作区各 360 秒。资源受限的本地虚拟机可通过 `TWENTY_TEST_START_TIMEOUT_MS` 调整测试等待时间。
+Chromium 验收默认给后端启动、登录页加载和新工作区初始化各 240 秒。Dopame 原生窗口验收默认等待登录页和新工作区各 360 秒，可见窗口沿用桌面的实际尺寸。资源受限的本地虚拟机可通过 `TWENTY_TEST_START_TIMEOUT_MS` 调整测试等待时间。11 月 22 日镜像的 `/tmp` 是内存盘，实测一份 Chromium 测试数据目录占约 628 MiB。运行验收工具时，可将 `TMPDIR` 指向普通用户可写的磁盘目录，让临时数据库和展开的运行文件落盘。
 
 ## AI 工具
 
