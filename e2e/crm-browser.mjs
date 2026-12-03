@@ -1,85 +1,13 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import { once } from 'node:events'
-import { mkdtemp, open, rm } from 'node:fs/promises'
-import { connect, createServer } from 'node:net'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { chromium } from 'playwright-core'
+import { withWorkspace } from './packaged-workspace.mjs'
 
-// Use the released package and the SDK's real socket preload. Only the test browser
-// needs a loopback bridge. Users open the app through the Dopame runtime.
-const backend = resolve(process.argv[2] || '.acde', 'backend')
-const directory = await mkdtemp(join(tmpdir(), 'tw-ui-'))
-const sockets = join(directory, 'sockets')
-const log = await open(join(directory, 'backend.log'), 'w')
-const bridge = createServer(browser => {
-  const app = connect(join(sockets, '3000.sock'))
-  app.on('error', () => browser.destroy())
-  browser.on('error', () => app.destroy())
-  browser.on('close', () => app.destroy())
-  browser.pipe(app).pipe(browser)
-})
-bridge.listen(0, '127.0.0.1')
-await once(bridge, 'listening')
-const origin = 'http://127.0.0.1:' + bridge.address().port
-let child
-let exited
-let browser
-let passed = false
-
-async function start() {
-  child = spawn(process.env.BUN_EXECUTABLE || 'bun', [
-    '--preload', join(backend, 'acde-listen.js'), join(backend, 'server.js'),
-  ], {
-    env: { ...process.env, ACDE_APP_DATA: join(directory, 'data'), ACDE_APP_SOCKETS: sockets,
-      PORT: '3000', TWENTY_PUBLIC_ORIGIN: origin },
-    stdio: ['ignore', log.fd, log.fd],
-  })
-  exited = once(child, 'exit')
-  const deadline = Date.now() + 240000
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null || child.signalCode) throw Error('Twenty exited during startup')
-    try {
-      const health = await fetch(origin + '/healthz', { signal: AbortSignal.timeout(2000) })
-      if (health.ok) { await health.text(); return }
-      await health.body?.cancel()
-    } catch {}
-    await delay(500)
-  }
-  throw Error('Twenty did not become ready')
-}
-
-async function stop() {
-  if (!child) return
-  if (child.exitCode === null && !child.signalCode) child.kill('SIGTERM')
-  await exited
-  child = undefined
-}
-
-const email = 'rancher-' + randomUUID() + '@example.test'
-const password = 'T1!' + randomUUID()
 const imported = ['Harbor Import North', 'Harbor Import South']
 const company = 'Rancher Harbor'
 const person = 'Harbor Contact'
 const opportunity = 'Harbor Renewal'
-
-async function openSession() {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
-  const page = await context.newPage()
-  page.setDefaultTimeout(60000)
-  await page.goto(origin)
-  await page.getByRole('button', { name: 'Continue With Email', exact: true }).click()
-  for (const [placeholder, value] of [['Email', email], ['Password', password]]) {
-    const field = page.getByPlaceholder(placeholder, { exact: true })
-    await field.fill(value)
-    await field.press('Enter')
-  }
-  return page
-}
 
 const named = name => ({ name, exact: true })
 const recordRow = (page, record) => page.getByRole('row').filter({ hasText: record })
@@ -120,22 +48,10 @@ async function moveCard(page) {
   assert.match(await target.locator('..').innerText(), /Meeting/)
 }
 
-try {
-  await start()
-  browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || undefined })
-  const page = await openSession()
+test('five CRM flows persist across a full restart', () => withWorkspace(async ({ page, restartAndLogin }) => {
   const nav = name => page.getByRole('link', named(name)).click()
   const click = name => page.getByText(name, { exact: true }).click()
   const press = name => page.getByRole('button', named(name)).click()
-  await page.getByPlaceholder('Apple').fill('Harbor Workspace')
-  await press('Continue')
-  await page.getByPlaceholder('Tim').fill('Harbor', { timeout: 180000 })
-  await page.getByPlaceholder('Cook').fill('Tester')
-  await press('Continue')
-  const skip = page.getByText('Continue without sync', { exact: true })
-  await skip.or(page.getByRole('button', named('Finish'))).first().waitFor()
-  if (await skip.isVisible()) await skip.click()
-  await press('Finish')
   await nav('Companies')
   await addNamed(page, company)
   await nav('People')
@@ -183,10 +99,7 @@ try {
   for (const name of imported) await recordRow(page, name).waitFor()
   assert.equal(await page.locator('tbody tr').count(), before + imported.length)
 
-  await page.context().close()
-  await stop()
-  await start()
-  const fresh = await openSession()
+  const fresh = await restartAndLogin()
   await fresh.getByText('Harbor Workspace', { exact: true }).waitFor()
   await fresh.getByRole('link', named('Companies')).click()
   for (const name of imported) {
@@ -202,19 +115,106 @@ try {
   const savedCard = fresh.locator('[data-rfd-droppable-id]').nth(2).locator('[data-rfd-draggable-id]').filter({ hasText: opportunity })
   await savedCard.getByText(company, { exact: true }).waitFor()
   await savedCard.getByText(person, { exact: true }).waitFor()
-  passed = true
-  console.log('Five CRM flows passed. CSV rows increased by two and survived a full restart and fresh login.')
-} catch (error) {
-  const page = browser?.contexts().at(-1)?.pages().at(-1)
-  if (page && !page.isClosed()) {
-    console.error('Last page:', page.url(), (await page.locator('body').innerText()).slice(-1600))
-  }
-  throw error
-} finally {
-  await browser?.close()
-  await stop()
-  bridge.close()
-  await log.close()
-  if (passed) await rm(directory, { recursive: true, force: true })
-  else console.error('Local acceptance diagnostics:', directory)
+}))
+
+async function graphql(page, endpoint, query, variables = {}) {
+  const cookie = (await page.context().cookies(page.url())).find(item => item.name === 'tokenPair')
+  assert.ok(cookie, 'The new workspace has an authenticated session')
+  const { accessToken } = JSON.parse(decodeURIComponent(cookie.value))
+  const response = await page.request.post(new URL(endpoint, page.url()).href, {
+    headers: { authorization: 'Bearer ' + accessToken.token },
+    data: { query, variables },
+  })
+  assert.equal(response.status(), 200)
+  const { data, errors } = await response.json()
+  assert.equal(errors, undefined, errors?.map(error => error.message).join('\n'))
+  return data
 }
+
+test('CSV preview blocks a missing required number until corrected and preserves an explicit zero', () => withWorkspace(async ({ page }) => {
+  const { objects } = await graphql(page, '/metadata',
+    '{ objects(paging: { first: 100 }) { edges { node { id nameSingular } } } }')
+  const companyMetadata = objects.edges.find(({ node }) => node.nameSingular === 'company').node
+  // Twenty requires a default for non-nullable custom fields. The CSV explicitly
+  // supplies the column, including a blank cell and a deliberately entered zero.
+  const { createOneField } = await graphql(page, '/metadata', `
+    mutation($objectId: String!) { createOneField(input: {field: {
+      objectMetadataId: $objectId, name: "registrationNumber", label: "Registration number",
+      type: NUMBER, icon: "IconNumber123", isNullable: false, defaultValue: 900
+    }}) { isNullable defaultValue } }`, { objectId: companyMetadata.id })
+  assert.equal(createOneField.isNullable, false)
+  assert.equal(createOneField.defaultValue, 900)
+  await page.goto(new URL('/objects/companies', page.url()).href)
+  const byName = (a, b) => a.name.localeCompare(b.name)
+  const records = async () => {
+    const { companies } = await graphql(page, '/graphql',
+      '{ companies { edges { node { name registrationNumber } } pageInfo { hasNextPage } } }')
+    assert.equal(companies.pageInfo.hasNextPage, false)
+    return companies.edges.map(edge => edge.node).sort(byName)
+  }
+  const before = await records()
+  await page.getByText('Options', { exact: true }).click()
+  await page.getByText('Import', { exact: true }).click()
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'companies.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('name,registrationNumber\nDock A,101\nDock B,\nDock C,0\n'),
+  })
+  await page.getByRole('button', named('Next Step')).click()
+  const grid = page.getByRole('grid')
+  const missingRow = grid.getByRole('row').filter({ hasText: 'Dock B' })
+  const invalidCell = missingRow.locator('.rdg-cell-error').filter({ has: page.locator('[id^="registrationNumber-"]') })
+  await invalidCell.waitFor()
+  assert.equal(await grid.locator('.rdg-cell-error').count(), 1)
+  const confirm = page.getByRole('button', named('Confirm'))
+  await confirm.click()
+  await page.getByText('Registration number is required. Correct the highlighted cells before importing.', { exact: true }).waitFor()
+  assert.deepEqual(await records(), before, 'No part of the batch may be written with a missing required number')
+  await page.getByRole('button', named('Back to preview')).click()
+  await invalidCell.click()
+  const editor = missingRow.getByRole('textbox')
+  await editor.fill('102')
+  await editor.press('Enter')
+  await missingRow.getByText('102', { exact: true }).waitFor()
+  assert.equal(await grid.locator('.rdg-cell-error').count(), 0)
+  const [saved] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/graphql' &&
+      response.request().postDataJSON()?.query?.includes('createCompanies(')),
+    confirm.click(),
+  ])
+  assert.equal((await saved.json()).errors, undefined)
+  await recordRow(page, 'Dock B').waitFor()
+  assert.deepEqual(await records(), [...before,
+    { name: 'Dock A', registrationNumber: 101 },
+    { name: 'Dock B', registrationNumber: 102 },
+    { name: 'Dock C', registrationNumber: 0 },
+  ].sort(byName))
+}))
+
+test('worker writes a company creation event to the correct activity timeline', () => withWorkspace(async ({ page }) => {
+  const name = 'Harbor Timeline Check'
+  await page.getByRole('link', named('Companies')).click()
+  await addNamed(page, name)
+  await recordRow(page, name).getByText(name, { exact: true }).click()
+  await page.waitForURL('**/object/company/*')
+  const companyId = new URL(page.url()).pathname.split('/').at(-1)
+  const query = `query($id: ID!) {
+    timelineActivities(filter: { companyId: { eq: $id }, name: { eq: "company.created" } }) {
+      edges { node { name companyId workspaceMember { name { firstName lastName } } } }
+    }
+  }`
+  // Only the queue worker persists this event. Scope the read to the record
+  // just created so that seeded data or another company's activity cannot pass.
+  const deadline = Date.now() + 60000
+  let events
+  do {
+    const { timelineActivities } = await graphql(page, '/graphql', query, { id: companyId })
+    events = timelineActivities.edges.map(edge => edge.node)
+    if (events.length) break
+    await delay(500)
+  } while (Date.now() < deadline)
+  assert.deepEqual(events, [{
+    name: 'company.created', companyId, workspaceMember: { name: { firstName: 'Harbor', lastName: 'Tester' } },
+  }])
+  await page.reload()
+  await page.getByText('was created by', { exact: true }).waitFor()
+}))

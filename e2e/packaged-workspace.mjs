@@ -1,0 +1,138 @@
+import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdtemp, open, rm, writeFile } from 'node:fs/promises'
+import { connect, createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { chromium } from 'playwright-core'
+
+// Run each case on its own installation data, bundled services and browser profile.
+export async function withWorkspace(scenario) {
+  const backend = resolve(process.env.TWENTY_PACKAGE_DIR || process.argv[2] || '.acde', 'backend')
+  const startTimeout = Number(process.env.TWENTY_TEST_START_TIMEOUT_MS || 240000)
+  if (!Number.isSafeInteger(startTimeout) || startTimeout <= 0) throw Error('Invalid TWENTY_TEST_START_TIMEOUT_MS')
+  const directory = await mkdtemp(join(tmpdir(), 'tw-ui-'))
+  const sockets = join(directory, 'sockets')
+  const log = await open(join(directory, 'backend.log'), 'w')
+  // Chromium reaches the same private socket that Dopame uses to serve the app.
+  const bridge = createServer(browser => {
+    const app = connect(join(sockets, '3000.sock'))
+    app.on('error', () => browser.destroy())
+    browser.on('error', () => app.destroy())
+    browser.on('close', () => app.destroy())
+    browser.pipe(app).pipe(browser)
+  })
+  let origin
+  let child
+  let exited
+  let browser
+  let passed = false
+  let stopping = false
+  let rejectBackend
+  const backendFailure = new Promise((_, reject) => { rejectBackend = reject })
+
+  async function start() {
+    stopping = false
+    child = spawn(process.env.BUN_EXECUTABLE || 'bun', [
+      '--preload', join(backend, 'acde-listen.js'), join(backend, 'server.js'),
+    ], {
+      env: { ...process.env, ACDE_APP_DATA: join(directory, 'data'), ACDE_APP_SOCKETS: sockets,
+        PORT: '3000', TWENTY_PUBLIC_ORIGIN: origin },
+      stdio: ['ignore', log.fd, log.fd],
+    })
+    exited = once(child, 'exit')
+    exited.then(([code, signal]) => {
+      if (!stopping) rejectBackend(Error('Twenty exited unexpectedly: ' + (signal || code)))
+    }, rejectBackend)
+    const deadline = Date.now() + startTimeout
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null || child.signalCode) throw Error('Twenty exited during startup')
+      try {
+        const health = await fetch(origin + '/healthz', { signal: AbortSignal.timeout(2000) })
+        if (health.ok) { await health.text(); return }
+        await health.body?.cancel()
+      } catch {}
+      await delay(500)
+    }
+    throw Error('Twenty did not become ready within ' + startTimeout + ' ms')
+  }
+
+  async function stop() {
+    if (!child) return
+    stopping = true
+    if (child.exitCode === null && !child.signalCode) child.kill('SIGTERM')
+    await exited
+    child = undefined
+  }
+
+  const email = 'rancher-' + randomUUID() + '@example.test'
+  const password = 'T1!' + randomUUID()
+
+  async function openSession() {
+    browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || undefined })
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+    const page = await context.newPage()
+    page.setDefaultTimeout(60000)
+    await page.goto(origin, { timeout: startTimeout })
+    await page.getByRole('button', { name: 'Continue With Email', exact: true }).click({ timeout: startTimeout })
+    for (const [placeholder, value] of [['Email', email], ['Password', password]]) {
+      const field = page.getByPlaceholder(placeholder, { exact: true })
+      await field.fill(value)
+      await field.press('Enter')
+    }
+    return page
+  }
+
+  async function runScenario() {
+    await start()
+    const page = await openSession()
+    const press = name => page.getByRole('button', { name, exact: true }).click()
+    await page.getByPlaceholder('Apple').fill('Harbor Workspace')
+    await press('Continue')
+    // Activating a new workspace creates its schema before the profile form appears.
+    await page.getByPlaceholder('Tim').fill('Harbor', { timeout: startTimeout })
+    await page.getByPlaceholder('Cook').fill('Tester')
+    await press('Continue')
+    const skip = page.getByText('Continue without sync', { exact: true })
+    await skip.or(page.getByRole('button', { name: 'Finish', exact: true })).first().waitFor()
+    if (await skip.isVisible()) await skip.click()
+    await press('Finish')
+    await page.getByRole('link', { name: 'Companies', exact: true }).waitFor()
+    async function restartAndLogin() {
+      await browser.close()
+      browser = undefined
+      await stop()
+      await start()
+      return openSession()
+    }
+    await scenario({ page, restartAndLogin })
+  }
+
+  try {
+    bridge.listen(0, '127.0.0.1')
+    await once(bridge, 'listening')
+    origin = 'http://127.0.0.1:' + bridge.address().port
+    await Promise.race([runScenario(), backendFailure])
+    passed = true
+  } finally {
+    try {
+      if (!passed) {
+        const page = browser?.contexts().flatMap(context => context.pages()).at(-1)
+        if (page) await Promise.allSettled([
+          page.screenshot({ path: join(directory, 'last-screen.png'), timeout: 20000 }),
+          page.locator('body').innerText({ timeout: 10000 }).then(body =>
+            writeFile(join(directory, 'last-page.txt'), new URL(page.url()).pathname + '\n' + body)),
+        ])
+      }
+      await browser?.close()
+    } finally {
+      await stop()
+      bridge.close()
+      await log.close()
+      if (passed) await rm(directory, { recursive: true, force: true })
+      else console.error('Local acceptance diagnostics:', directory)
+    }
+  }
+}
