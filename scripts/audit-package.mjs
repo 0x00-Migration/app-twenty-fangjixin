@@ -10,11 +10,17 @@ const manifest = JSON.parse(await readFile(join(pkg, 'package.json'), 'utf8'))
 const app = manifest.acde.apps.find(app => app.id === 'twenty')
 assert.equal(app?.backend?.entry, '/app/twenty/backend/server.js')
 const backend = join(pkg, 'backend')
-const validator = await readFile(new URL('../src/csv-import.mjs', import.meta.url))
-const validatorFile = 'front/assets/dopame-csv-import.js'
-assert.deepEqual(await readFile(join(pkg, 'web/assets/dopame-csv-import.js')), validator)
 const webEntry = await readFile(join(pkg, 'web/assets/index-BqUDOfxQ.js'), 'utf8')
 assert.ok(webEntry.includes('from "./dopame-csv-import.js"'), 'The packaged browser entry must load CSV validation')
+assert.ok(webEntry.includes('from "./dopame-company-handoff.js"'), 'The packaged company page must load its handoff checklist')
+const assets = new Map()
+for (const name of ['csv-import', 'company-handoff']) {
+  const path = 'assets/dopame-' + name + '.js'
+  const source = await readFile(new URL('../src/' + name + '.mjs', import.meta.url))
+  assert.deepEqual(await readFile(join(pkg, 'web', path)), source, path)
+  assets.set('front/' + path, { source, chunks: [] })
+}
+assets.set('front/assets/index-BqUDOfxQ.js', { source: Buffer.from(webEntry), chunks: [] })
 await access(join(pkg, 'web/fonts/inter.css'))
 const js = await readFile(join(backend, 'server.js'), 'utf8')
 for (const mode of ['server', 'worker', 'migrate']) assert.ok(js.includes('"' + mode + '"'), mode)
@@ -32,15 +38,17 @@ for await (const buffer of createReadStream(archive)) hash.update(buffer)
 assert.equal(hash.digest('hex'), (await readFile(join(backend, 'runtime/twenty.sha256'), 'utf8')).trim())
 const paths = new Set()
 const server = 'packages/twenty-server/dist/'
-const validatorChunks = []
 const omit = /(^|\/)(?:ee|enterprise|enterprise-edition)(?:\/|$)/i
 await list({ file: archive, onReadEntry(entry) {
   assert.ok(!omit.test(entry.path), entry.path)
   assert.ok(!entry.path.startsWith('/') && !entry.path.split('/').includes('..'), entry.path)
   paths.add(entry.path)
-  if (entry.path === server + validatorFile) entry.on('data', chunk => validatorChunks.push(chunk))
+  const asset = entry.path.startsWith(server) && assets.get(entry.path.slice(server.length))
+  if (asset) entry.on('data', chunk => asset.chunks.push(chunk))
 }})
-assert.deepEqual(Buffer.concat(validatorChunks), validator, 'The server must serve the same CSV validation as the desktop')
+for (const [path, asset] of assets) {
+  assert.deepEqual(Buffer.concat(asset.chunks), asset.source, 'The server and desktop must serve the same ' + path)
+}
 for (const file of ['front/index.html', 'front/env-config.js', 'src/app.module.js', 'src/queue-worker/queue-worker.module.js']) {
   assert.ok(paths.has(server + file), file)
 }
