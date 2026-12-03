@@ -50,7 +50,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager fakeroot libarchive-tools file zstd
           sudo install -d /var/lib/pacman/local /var/lib/pacman/sync
-          sudo pacman -Q > /dev/null
+          sudo pacman -T
           bun run package:dopame
           mkdir "$RUNNER_TEMP/twenty-system"
           bsdtar -xf dist/*.pkg.tar.zst -C "$RUNNER_TEMP/twenty-system"
