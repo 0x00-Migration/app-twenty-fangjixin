@@ -68,7 +68,8 @@ async function prepare() {
     const src = await download(redisName + '.tar.gz', 'https://download.redis.io/releases/' + redisName + '.tar.gz', 'sha256', 'hex', redisHash)
     execFileSync('tar', ['-xzf', src, '-C', work])
     const redisSource = join(work, redisName)
-    execFileSync('make', ['-j4', 'MALLOC=libc', 'BUILD_TLS=no', 'REDIS_CFLAGS=', 'REDIS_LDFLAGS=', 'redis-server', 'redis-cli'], { cwd: redisSource, stdio: 'inherit' })
+    // The top-level Makefile starts a separate build per target. Share the dependency build in src.
+    execFileSync('make', ['-C', 'src', '-j4', 'MALLOC=libc', 'BUILD_TLS=no', 'REDIS_CFLAGS=', 'REDIS_LDFLAGS=', 'redis-server', 'redis-cli'], { cwd: redisSource, stdio: 'inherit' })
     for (const bin of ['redis-cli', 'redis-server']) await copyFile(join(redisSource, 'src', bin), join(redisDir, bin))
     await copyFile(join(redisSource, 'COPYING'), join(redisDir, 'COPYING'))
     await writeFile(join(bundle, 'versions.json'), version)
