@@ -83,6 +83,7 @@ test('registers a workspace and manages CRM records in the Dopame window', { tim
   await activate(link('People'))
   await activate(button('Add'))
   const boxes = window.getByRole('textbox')
+  await visible(boxes.nth(1))
   await boxes.nth(0).fill('Harbor')
   await boxes.nth(1).fill('Contact')
   await boxes.nth(1).press('Enter')
