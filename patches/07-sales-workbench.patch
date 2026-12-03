@@ -1,0 +1,45 @@
+--- a/packages/twenty-server/src/engine/core-modules/workspace/workspace.resolver.ts
++++ b/packages/twenty-server/src/engine/core-modules/workspace/workspace.resolver.ts
+@@ -7,6 +7,10 @@
+   ResolveField,
+   Resolver,
+ } from '@nestjs/graphql';
++
++import { GraphQLJSONObject } from 'graphql-type-json';
++import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
++import { workbench } from './sales-workbench.cjs';
+ 
+ import { FileUpload, GraphQLUpload } from 'graphql-upload';
+ 
+@@ -36,12 +40,31 @@
+ @Resolver(() => Workspace)
+ export class WorkspaceResolver {
+   constructor(
++    private readonly crmOrm: TwentyORMGlobalManager,
+     private readonly workspaceService: WorkspaceService,
+     private readonly userWorkspaceService: UserWorkspaceService,
+     private readonly fileUploadService: FileUploadService,
+     private readonly fileService: FileService,
+     private readonly billingSubscriptionService: BillingSubscriptionService,
+   ) {}
++
++  @Query(() => GraphQLJSONObject)
++  @UseGuards(UserAuthGuard)
++  async salesWorkbench(
++    @AuthWorkspace() workspace: Workspace, @AuthUser() user: User,
++    @Args('feature') feature: string, @Args('input', { type: () => GraphQLJSONObject }) input: object,
++  ) {
++    return workbench(this.crmOrm, workspace, user, feature, input, false);
++  }
++
++  @Mutation(() => GraphQLJSONObject)
++  @UseGuards(UserAuthGuard)
++  async updateSalesWorkbench(
++    @AuthWorkspace() workspace: Workspace, @AuthUser() user: User,
++    @Args('action') action: string, @Args('input', { type: () => GraphQLJSONObject }) input: object,
++  ) {
++    return workbench(this.crmOrm, workspace, user, action, input, true);
++  }
+ 
+   @Query(() => Workspace)
+   async currentWorkspace(@AuthWorkspace() { id }: Workspace) {

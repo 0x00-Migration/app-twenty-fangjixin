@@ -1,0 +1,61 @@
+Twenty v0.31.3 / Dopame 系统包 0.31.3-2　2026-12-04（北京时间）
+下列为本次本地运行的结果摘录。文件摘要对应本次安装的包。
+
+本地构建产物 · SHA-256
+3d4d3e61ff7ad6a2cf7f05f5da4162af7ac5aaa58b6d58086cb3b269672239f5  twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst
+0ac27dc9b2460d7ef4d7c2b5f3c18636f61317c0906ab58e45b9dbb931df8ca5  twenty-dopame-v0.31.3-linux-x64.tar.gz
+
+Rancher · Ubuntu x86_64 · acdev 1.2.3 · 规则、随包服务和构建审计
+✔ the handoff filters on the company and uses only closed stage values configured in this workspace (22.520041ms)
+✔ mapped required numbers distinguish missing cells from zero and omitted columns (5.758414ms)
+✔ a missing number keeps the preview open until corrected, while ordinary import errors retain their existing flow (1.679194ms)
+✔ the Dopame manifest opens Twenty and ships both services and the upstream runtime (7.88501ms)
+✔ forecast weights open deals by local close month without adding currencies or silently pricing incomplete deals (112.490414ms)
+✔ forecast retains integer precision beyond JS safe integer and rounds once for the whole group (4.827429ms)
+✔ stage weights accept zero, reject out-of-range or non-numeric percentages (2.75035ms)
+✔ renewal window includes overdue accounts and the thirtieth calendar day, even across DST (2.520153ms)
+✔ decision chain permits unfilled roles and rejects cycles, dangling links and self approval (4.112324ms)
+✔ clearing the default chance leaves a deal unrated after reload (1.841016ms)
+✔ a renewal task is due on the selected calendar day in the member’s CRM time zone (5.298648ms)
+✔ native decimal currency inputs keep their cent value in the forecast (3.559112ms)
+✔ a saved stage probability follows the original option through a rename (5.772662ms)
+✔ the bundled database and queue use private sockets and retain data across application restarts (8872.733615ms)
+ℹ pass 14
+ℹ fail 0
+Package audit passed. Inspected 60955 archive entries, both process modes, Linux services, license and checksum.
+
+Rancher · Debian x86_64 · 断网 Chromium · 解压系统包，五项及独立回归
+✔ five CRM flows run twice on the same workspace and survive two full restarts (279251.956572ms)
+✔ CSV preview blocks a missing required number until corrected and preserves an explicit zero (69082.211069ms)
+✔ worker writes a company creation event to the correct activity timeline (72674.85371ms)
+✔ company handoff checklist shows the account owner, related contacts and only open deals (89375.274222ms)
+ℹ pass 4
+ℹ fail 0
+
+同一系统包 · 销售扩展操作和完整重启
+  ✔ weighted forecast separates currencies and reacts to stage changes (15158.202996ms)
+  ✔ renewal warnings create one linked task for the period (25560.184531ms)
+  ✔ decision map records approvers and restricts contacts to the deal company (10768.539506ms)
+  ✔ forecast, renewal task and decision links survive a full restart and renewal advances the period (70168.139518ms)
+✔ sales workbench uses the same workspace after restart (248776.236477ms)
+ℹ pass 5
+ℹ fail 0
+
+Rancher · Ubuntu x86_64 · 断网 Dopame 原生窗口
+(pass) registers a workspace and manages CRM records in the Dopame window [143055.31ms]
+ 49 expect() calls
+acdev test: 1 test in 1 file: 1 passed, 0 failed
+
+临时设备 · 官方 dopameos-20261122T062717Z-x86_64.from-iso.qcow2 的独立写入层
+普通桌面用户，2 vCPU / 3 GiB。安装前检查系统包数据库；用 macOS 安装脚本的安装函数安装一次。
+acdes 0.1.0.r461.gb423b43-1
+bun 1.4.4-1
+Clean image: Twenty is absent
+twenty-dopame 0.31.3-2
+twenty-dopame: 1522 全部文件，0 缺失文件
+启动器中搜索 Twenty 后打开，普通桌面账号的新建外连在本次检查中被禁用。
+{"status":"ok","info":{},"error":{},"details":{}}
+32231.788 I acde-child-out acde::host::child: [twenty#backend] [twenty] schema migrations completed
+53838.823 I acde-child-out acde::host::child: [twenty#backend] [twenty] worker ready
+56418.395 I acde-child-out acde::host::child: [twenty#backend] [twenty] server ready
+window 1	twenty	"Sign in or Create an account"	pid 1838	800x632+240+58	desk 0	normal,focused

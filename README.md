@@ -2,22 +2,37 @@
 
 Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、Twenty server 和后台 worker。账号、客户数据、上传文件和任务队列保存在本机，下次打开时继续使用。[Star Hunter 的 Twenty 项目要求](https://0x00.community/zh-CN/events/star-hunter/projects/)
 
+**评审复核入口**
+
+| 复核目标 | 从哪里开始 | 可核对的结果 |
+| --- | --- | --- |
+| 安装、首次打开 | [安装与首次启动](#install) | 11 月 22 日设备镜像的本地包由管理员用 pacman 安装。随后从启动器注册，应用自动初始化服务 |
+| 官方五项与重启保留 | [核心功能与两轮数据](#core-check) | 公司名称、关联人、商机阶段、自定义字段和 CSV 记录可逐条对照 |
+| 四项扩展 | [交接清单](#handoff) · [销售预测](#forecast) · [续约](#renewal) · [决策图谱](#decision-map) | 每项都有正常操作、对照数据和可复查的结果 |
+| 已经实际跑过哪些步骤 | [本版验收记录](#verification) | 可按设备镜像、Rancher 原生窗口和 Chromium 查到各自的实测范围 |
+| 构建来源与第三方依赖 | [原项目](#原项目)及[服务](#服务) | 固定上游提交、AGPL 许可证，PostgreSQL 和 Redis 均随包 |
+| 总管加分 | [总管](#总管) | 已加语义的控件、实际验证范围和已声明的 actions 数量 |
+
+本项目使用比赛指定的 **acdev 1.2.3**。11 月 22 日 x86_64 镜像用于临时设备验证。主办方依据截止时组织仓库的 `main` 重新打包。评测 Agent 在干净的 Dopame OS 上按清单实际操作，再由两位工程师复核。通过核心验收后，新增功能按本 README 逐项核对。[赛事验收安排](https://0x00.community/zh-CN/events/star-hunter/) · [选手指南](https://0x00.community/zh-CN/events/star-hunter/guide/) · [Twenty 核心清单与加分规则](https://0x00.community/zh-CN/events/star-hunter/projects/#sh-019)
+
+<a id="install"></a>
+
 ## 安装与首次启动
 
-在本仓库的 Actions 中，打开目标提交的 **Check and build**，到 **Artifacts** 下载 `twenty-dopame-0.31.3-1-x86_64.pkg.tar.zst`。这是 Linux x86_64 系统包，可以整包安装和重装。另一个 `.tar.gz` 供开发者检查 `acdev build` 生成的原始应用目录。两份产物都包含同一套前端、后端、PostgreSQL 和 Redis。
+若使用现成产物，在 GitHub Actions 中打开与待测提交对应的 **Check and build** 成功运行，到 **Artifacts** 下载 `twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst`。这是 Linux x86_64 系统包，可以整包安装和重装。从截止版本源码复核时，按[构建与复核](#build-check)在本地生成相同格式的包。另一个 `.tar.gz` 供开发者检查 `acdev build` 生成的原始应用目录。两份产物都包含同一套前端、后端、PostgreSQL 和 Redis。系统包发行号为 `0.31.3-2`，上游代码固定在 `v0.31.3`。
 
 **在 Mac 上使用 acdev 测试虚拟机**
 
 1. 在已经装有比赛版 `acdev 1.2.3` 的 Mac 上启动 **x86_64** Dopame 虚拟机。下载上面的系统包，再从同一提交下载脚本的原文件。[Mac 图形安装脚本](packaging/Install%20Twenty%20in%20VM.applescript)
 2. 用 macOS 自带的“脚本编辑器”打开脚本，点击工具栏的 ▶ 运行，选择下载的 `.pkg.tar.zst`。使用标准虚拟机时点击“默认虚拟机”。使用独立测试目录时点击“选择目录…”，选择里面有 `run/` 的虚拟机目录。
-3. 看到“安装完成”后，回到 Dopame 启动器搜索 **Twenty**。如果当前会话还没有找到它，注销桌面并重新登录。点击团队图标下的 Twenty，等待注册页出现，然后创建账号和工作区。数据库初始化、迁移和后台服务启动都由应用完成。
+3. 看到“安装完成”后，回到 Dopame 启动器搜索 **Twenty**。如果当前会话还没有找到它，注销桌面并重新登录。点击团队图标下的 Twenty。首次打开会显示“正在启动 CRM，首次打开需要准备工作区。”数据库初始化、迁移和后台服务启动都由应用完成。看到 **Continue With Email** 后即可注册账号和工作区。[在 11 月 22 日镜像的启动器中找到 Twenty](docs/verification/dopame-launcher.png)
 
 **在 Dopame OS 设备上直接安装**
 
-在 2026-11-22 的官方 x86_64 镜像里，系统“文件”双击本地系统包会提示没有对应的程序。把系统包保存到“下载”目录后，由管理员在终端执行下面的一条命令。系统自带的 pacman 安装程序文件。随后按上面的第 3 步打开 Twenty，应用会自行初始化本地服务。
+在 2026-11-22 的官方 x86_64 镜像里，系统“文件”双击本地系统包会提示没有对应的程序。把系统包保存到“下载”目录后，由管理员在终端执行下面的一条命令。pacman 会将应用登记到系统包数据库。随后按上面的第 3 步打开 Twenty，应用会自行初始化本地服务。
 
 ```sh
-sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-1-x86_64.pkg.tar.zst"
+sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst"
 ```
 
 系统包安装在 `/usr/share/acde/packages/twenty/`，每个桌面用户的 CRM 数据保存在自己的应用数据目录。已有用户级 Twenty 安装时，Dopame 会优先启动该副本。切换安装方式前先关闭 Twenty，使用原安装工具卸载用户级副本并选择保留数据。开发者从源码构建时也可以用 `acdev install` 安装到当前用户目录。[Dopame 官方安装说明](https://docs.dopame.ai/zh/guide/install/)
@@ -26,7 +41,7 @@ sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-1-x86_64.pkg.tar.z
 
 上述镜像的客机桌面缺少本地系统包图形安装入口。Mac 图形脚本依赖宿主机的 acdev 测试通道。工作区的默认 Twenty Logo 已随包分发，离线使用时从应用自身加载。系统启动器显示团队图标，CRM 内显示 Twenty 的品牌图案。上游随新工作区创建的示例联系人使用外部头像，断网时这些照片无法加载。
 
-在 2 核、3 GB 内存的干净 x86_64 测试虚拟机中，安装后系统核对了 1,521 个文件，缺失 0 个。重新登录桌面，从启动器打开 Twenty 后约 6 分钟出现注册页。当时这台 Mac 也在运行 Rancher 界面测试。两者并行时，Rancher 原生窗口测试有一次把商机拖到 Meeting 的位置后，列计数在 90 秒内没有更新。关闭虚拟机后，用相同代码在 Rancher 单独重跑，五项操作全部通过，包括拖动后离开看板再返回检查阶段。
+冷启动需要展开运行文件并完成上游数据库迁移。12 月 3 日在 2 核、3 GB 内存的临时虚拟机里，上一版约 6 分钟后显示注册页。与虚拟机并行运行的原生窗口测试曾遇到拖动后 90 秒内未更新列计数，单独重跑后通过。下方记录了本版使用的环境和实测范围。
 
 ## 原项目
 
@@ -40,10 +55,13 @@ sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-1-x86_64.pkg.tar.z
 - [进程启动补丁](patches/03-service-readiness.patch)让 server 监听应用私有套接字，并由 server、worker 在 Nest 初始化完成后分别报告就绪。
 - [Bun 适配补丁](patches/04-bun-profiler.patch)移除 Sentry 的 V8 原生 CPU profiler。打包时同时把 bcrypt 换为 bcryptjs，sharp 和 libvips 切到 Linux x86_64 glibc 版本。
 - GraphQL 请求适配使 Yoga 能在 Bun 上读取已解析的 JSON 请求。元数据缓存读取响应副本，使原始响应仍可交给页面。工作区创建和自定义字段都会走这条请求路径。[请求处理补丁](patches/runtime/05-graphql-bun-request.patch) · [元数据缓存补丁](patches/06-metadata-response-cache.patch)
+- 应用重启后，在登录还未完成时打开商机列表地址，原版登录预览中的排序栏可能让整页显示错误。迁移包给预览表格传入它自己的列表标识，同样的访问会正常回到欢迎页，登录后可以继续打开商机。[登录预览修复](scripts/apply-signin-scope.mjs)
 - acdev 把上游 server 和 worker 的启动逻辑编入同一个 `backend/server.js`。管理进程使用该文件启动 `migrate`、`server` 和 `worker` 三个模式。ORM 实体、迁移和运行依赖通过 `backend.files` 分发。原版前端的模块、样式及 Inter 字体作为本地资源放在 `web/`，由 Dopame 渲染器加载。
 - 首次启动校验并展开应用资源，生成本机的登录密钥，初始化数据库，依次运行上游 metadata、core 迁移。后续启动复用资源和业务数据。
 
-## 服务与数据
+销售扩展通过 Twenty 自带的已登录 GraphQL 接口读写，查询按当前工作区选取本地数据。续约任务和公司关联在同一个 PostgreSQL 事务内写入。两个窗口同时编辑时，较旧的保存会提示刷新后再试。[工作区接入补丁](patches/07-sales-workbench.patch) · [前端接入](scripts/apply-sales-workbench.mjs)
+
+## 服务
 
 | 服务 | 随包版本 | 通信与存储 |
 | --- | --- | --- |
@@ -51,7 +69,124 @@ sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-1-x86_64.pkg.tar.z
 | Redis | 7.2.17 | `$ACDE_APP_SOCKETS/redis.sock`。TCP 端口设为 0，AOF 写入 `$ACDE_APP_DATA/redis/` |
 | Twenty | v0.31.3 | 页面连接运行时的 `3000.sock`。初始化期间由 `boot.sock` 提供启动页，server 和 worker 就绪后转接到 `twenty.sock`。上传写入 `$ACDE_APP_DATA/files/` |
 
+现场需要额外安装的应用服务为 **0 个**。数据库、扩展、缓存、队列和默认字体都来自应用包。系统包声明的运行环境是 Dopame 自带的 `acdes` 和 `bun`。本次 x86_64 系统包约 118 MiB，安装文件约 169 MiB，首次启动还会在用户数据目录展开 Twenty 运行文件。[系统包定义](packaging/PKGBUILD)
+
+重建所需工具和命令见下文。[构建与复核](#build-check)
+
 发行目标为 Linux x86_64。最终用户使用随包服务，执行构建的机器需要 Docker。原生依赖的校验值在 `scripts/prepare-native.mjs`、`scripts/prepare-graphql.mjs` 和 `scripts/prepare-twenty.mjs` 中。PostgreSQL、pg_graphql、Redis 和依赖的许可证一并分发。
+
+<a id="core-check"></a>
+
+## 核心功能怎么验
+
+1. 打开 Twenty，点 **Continue With Email**，用新邮箱和密码注册。在引导页填写工作区及成员姓名，可跳过邮箱同步。进入后应能在左侧看到工作区名称和 Companies。关闭并重开整个应用，用原账号登录。等左上角显示自己填写的工作区名称，再进入业务列表。
+2. 在 Companies 点 **Add** 创建公司。在 People 新建联系人，双击其 **Company** 单元格并选择该公司。在 Opportunities → **All** 列表新建商机，设置 **Company** 和 **Point of Contact**。Twenty 会记住上次使用的视图，做第二轮时可从 By Stage 切回 All。打开商机，应能看到刚建的公司和联系人。
+3. 在 Opportunities 的看板中将商机从 New 拖到 Meeting。刷新看板并打开商机详情，二者的阶段均应为 Meeting。
+4. 在 Settings → Data model 中选择 Companies，点 **Add Field → Text** 并保存字段名。回到公司详情，点击新字段的 **Empty** 填值并按回车。重新打开公司，字段和值均应保留。
+5. 打开 Companies → Options → Import，选择仓库内的 CSV。在 Select column 中将 `Company label` 映射为 `Name`，点击 Next Step，核对两行预览并 Confirm。回到列表检查两家公司各出现一次。[验收 CSV](e2e/fixtures/companies.csv)
+
+### 在同一工作区重复两轮
+
+第一轮用 `Harbor Workspace`。第二轮仍登录原账号，继续使用这个工作区。两份样例 CSV 的列名都是 `Company label`。在 GitHub 打开下表中的 CSV，点击 **Download raw file**，将原文件存到测试设备的“下载”或“文档”目录。断网后仍可分别导入。每轮使用下表中对应的数据。
+
+| 操作 | 第一轮 | 第二轮 |
+| --- | --- | --- |
+| 新增公司、联系人、商机并相互关联 | Rancher Harbor、Harbor Contact、Harbor Renewal | Seaward Shipping、Seaward Buyer、Seaward Fleet |
+| 拖动商机 | 把 Harbor Renewal 从 New 拖到 Meeting | 把 Seaward Fleet 从 New 拖到 Meeting |
+| 新建公司文本字段并保存值 | Harbor Tier 填 Gold verified | Review Segment 填 Enterprise verified |
+| 从 CSV 导入两行 | Harbor Import North、Harbor Import South。[第一轮 CSV](e2e/fixtures/companies.csv) | Seaward Import East、Seaward Import West。[第二轮 CSV](e2e/fixtures/seaward-companies.csv) |
+
+每轮完成后关闭整个应用并重新打开，登录原账号。从 Companies 复核字段和值、从 People 复核公司、从 Opportunities → By Stage 复核 Meeting 卡片上的公司和联系人。第二轮结束后检查两轮公司的自定义字段和四条导入记录。若要单独复核第二次注册，另开浏览器会话用新邮箱创建 `Seaward Workspace`，检查这套工作区中找不到第一轮的客户，然后回到 `Harbor Workspace` 做第二轮业务操作。[两轮验收用例](e2e/crm-browser.mjs) · [第二次重启后，两笔商机及其公司和联系人](docs/verification/two-rounds-board.png)
+
+<a id="verification"></a>
+
+### 本版验收记录
+
+2026 年 12 月 4 日使用 `acdev 1.2.3` 和系统包 `0.31.3-2` 进行本地验收。测试结果摘录中保留了用例名与本次两个产物的 SHA-256，便于和截图交叉核对。[本次验收输出](docs/verification/2026-12-04.txt)
+
+| 环境与对象 | 运行和复核结果 |
+| --- | --- |
+| 11 月 22 日官方 x86_64 临时镜像 · 系统安装与桌面启动 | 新建独立写入层，安装前查无 Twenty。Mac 安装脚本将本版系统包一次装入镜像，系统文件检查为 1,522 项、缺失 0 项。限制普通桌面用户的外部连接后，从启动器打开 Twenty，迁移完成，server 和 worker 就绪，应用套接字返回 `status: ok`，窗口显示 **Continue With Email**。[设备原生窗口截图](docs/verification/dopame-1122.png) |
+| Rancher Desktop · Linux x86_64 构建 | 官方 `acdev check --platform linux`、`acdev build` 和 14 项服务与业务规则测试通过。审计检查了 Twenty 归档的 60,955 项、同一打包入口的启动模式、随包服务及许可证。系统包解压后的应用文件与构建目录逐项一致。 |
+| Rancher Desktop · Ubuntu x86_64 · 断网 Dopame 原生窗口 | 官方 `acdev test` 实际打开应用，从新账号完成五项操作。窗口内拖动商机、用文件选择器导入 CSV，再次打开看板和公司详情，仍显示 Meeting 及 Gold verified。用例通过。[原生窗口用例](e2e/workspace.e2e.ts) |
+| Rancher Desktop · 断网 Chromium · 系统包 | 在同一工作区完成上表两轮业务操作，每轮重启浏览器、server、worker、PostgreSQL 和 Redis 后重新登录。第二次重启仍看到两张 Meeting 卡片、两位关联联系人、两项自定义字段的原值，以及四条各出现一次的导入记录。独立注册的第二个工作区查不到第一家公司的记录。[两轮界面验收](e2e/crm-browser.mjs) |
+| 同一系统包 · 独立回归 | CSV 的必填数值从 `101 / 空白 / 0` 补成 `101 / 102 / 0` 后才写入。公司创建事件由 worker 写入正确的活动时间线。交接清单显示负责人及未结商机，21 个联系人和 21 个未结商机翻页后都能找到。[独立用例](e2e/crm-browser.mjs) |
+| Rancher Desktop · 断网 Chromium · 三项销售扩展 | 调整销售概率、建立两条决策关系、创建续约跟进后再次完整重启。手动设置的两个概率、金额、联系人关系和原任务链接均保留。完成续约后原任务状态为 Done，客户离开本期清单。[各项入口与实包截图](#feature-check) |
+
+<a id="feature-check"></a>
+
+## 新功能
+
+以下入口都在 Twenty 主界面。括号中给出英文按钮名称。示例可在临时工作区完成，保存后可关闭整个应用再复查。三个销售扩展沿用 Twenty 的已登录工作区，概率、续约期和商机决策关系都保存在随包 PostgreSQL。客户名称、联系人、商机和跟进任务使用实际 CRM 记录。
+
+<a id="handoff"></a>
+
+### 1. 客户负责人交接清单
+
+在 Companies 中打开一家公司，展开“客户负责人交接清单”（英文界面为 Handoff checklist）。接手人可以在同一处查看公司名称、当前负责人、关联联系人的职务和主邮箱，以及未结商机的阶段。点击姓名或商机名称即可打开对应记录。联系人和商机分别按每页 20 条加载。公司还没有负责人或关联记录时会显示对应的空状态。
+
+原版公司详情分别展示关联记录。新增清单把接手时需要的负责人、联系人和未结商机集中在同一处，并筛去已结商机。可用两家公司做对照。给 A 公司指定负责人，关联一位联系人，以及 Meeting、Customer 阶段各一笔商机。给 B 公司关联另一位联系人。打开 A 公司的交接清单，应看到 A 的负责人、联系人和 Meeting 商机。点击联系人和商机能打开原记录。B 的联系人和 Customer 商机都不在 A 的清单中。
+
+清单复用 Twenty 当前工作区的记录查询和访问权限。默认销售流程的成交阶段为 `CUSTOMER`。如果工作区配置了 `WON`、`LOST`、`CLOSED`、`CLOSED_WON` 或 `CLOSED_LOST`，清单也将这些阶段视为已结。其余阶段和未设置阶段的商机继续显示。实际更换负责人可在公司原有的 Account Owner 字段中操作。[交接清单实现](src/company-handoff.mjs) · [独立界面验收](e2e/crm-browser.mjs)
+
+Rancher 断网验收时，从最终压缩包启动新工作区，在 Handoff Harbor 的清单中看到了负责人 Harbor Tester、联系人 Mia Porter 和处于 Meeting 阶段的 Harbor Renewal。已成交的 Completed Sale 和另一家公司的记录均未出现在清单中。另一个客户先显示未分配负责人和两个空列表，加入 21 个联系人和 21 个未结商机后，分别展开第二页，两组记录均完整且各出现一次。截图左侧原版关联栏有两笔商机，右侧交接清单只列仍在 Meeting 的一笔。[查看实际交接清单](docs/verification/handoff-checklist.png)
+
+<a id="forecast"></a>
+
+### 2. 销售阶段加权预测
+
+**用途与上游差异。** v0.31.3 的商机已有金额、币种、阶段和预计签约日。这里增加工作区共享的阶段概率、按月份和原币种计算的加权金额，以及到每笔商机的核对链接。销售经理可以直接检查某个月份的预测由哪些商机组成。
+
+1. 在 Opportunities → All 建 `Orchid Offshore`，把 **Stage** 设为 **Screening**。编辑 **Amount** 时用金额旁的币种选择器选 **CNY**，输入 **100000**。再建 `Orchid Dollars`，选 **Meeting** 和 **500 USD**。两笔的 **Close date** 可分别填 `2033-05-12` 和 `2033-05-17`。也可选同一个更近的月份，按该月份核对下列结果。
+2. 展开「销售阶段加权预测」（Weighted sales forecast），把 Screening 从默认 30 改为 **35**、Meeting 从默认 60 改为 **65**，点「保存成交概率」。找到 `2033-05 · CNY`，核对未结金额 **100000**、加权金额 **35000**。在 `2033-05 · USD` 核对 **500** 和 **325**。点击商机名称可查看原记录。
+3. 在 By Stage 看板把 Orchid Offshore 拖到 Meeting，重新查看预测，人民币加权金额应为 **65000**，美元仍为 **325**。关闭再打开应用，同一工作区的两个阶段概率和结果应保留。
+4. 可将其中一笔移到默认成交阶段 Customer，再刷新。该笔从未结预测移出。缺少日期、金额、币种或阶段概率的记录会列出缺项。只缺概率的商机会计入未结总额，补齐概率后才计入加权金额。月份和跟进任务使用当前成员在 Twenty 中的时区设置。选择跟随系统时使用设备时区。
+
+实包截图中，两张卡片都在 Meeting 列。相同概率分别乘以两种原币金额，结果为 65000 CNY 和 325 USD。退出浏览器并关闭整套服务后，重新登录原工作区，仍能读回 35%、65% 两个自定概率和 65000 CNY 的预测。[查看看板与预测的同屏截图](docs/verification/weighted-forecast.png)
+
+<a id="renewal"></a>
+
+### 3. 客户续约预警与跟进
+
+**用途与上游差异。** 原版已有公司、负责人和任务。这里把本期续约日期、30 天到期清单、关联跟进任务和下一期续约连为一个可重复操作的流程。
+
+1. 在 Companies 新建 `Orchid Marine`，打开公司详情，展开「客户续约」（Customer renewal）。把续约日期设为**今天往后 20 天**，点「保存日期」。
+2. 返回 Companies 列表，展开「未来 30 天待续约」（Renewals due within 30 days）。应看到 Orchid Marine、刚填的日期和到期状态。昨天到期的客户会显示「已逾期」，今天往后第 31 天的客户不在该清单内。
+3. 从到期清单点公司名称回到详情，点「创建跟进任务」。出现「打开跟进任务」后点进去，在 Tasks 中核对公司关联。任务优先分配给公司负责人，公司未指定负责人时分配给当前成员。重新打开公司或重复请求，本期都指向同一条任务。
+4. 重启后确认日期和任务链接仍在。把「下一期续约日期」设为**明年**，点「完成本期续约」。原任务应为 Done，公司展示下一期日期，并从本期的 30 天待办中移出。
+
+实包截图中，Companies 有七家公司，30 天清单只列出 Orchid Marine。实测对同一期并发创建跟进，两次都返回同一个任务，公司只有一条关联。重启后打开原任务，完成续约，读回的任务状态为 `DONE`，本期清单随即清空。[查看续约清单截图](docs/verification/renewal-queue.png)
+
+<a id="decision-map"></a>
+
+### 4. 客户关键人决策图谱
+
+**用途与上游差异。** 原版商机可选择一个主要联系人。此扩展允许销售针对一笔商机记录采购经办、技术评估、预算批准三个角色及他们之间的提交关系，接手人能直接看到还缺谁、该找谁推进。
+
+1. 在 People 下建 `Jess Buyer`、`Li Tech`、`Aya Finance`，三人的 **Company** 都选同一家公司。沿用前两项的示例时，把现有商机 `Orchid Offshore` 的 **Company** 设为 `Orchid Marine` 即可。在该商机详情展开「客户关键人决策图谱」（Buying decision map）。
+2. 将采购经办人设为 Jess、技术评估人设为 Li，用「采购经办人提交给」选择技术评估人，点「保存决策图谱」。应能看到 Jess → Li，并看到预算批准人尚未确认。
+3. 选择 Aya 为预算批准人，让技术评估人提交给预算批准人，再保存。页面应展示 Jess → Li、Li → Aya，并提示三个角色已确认。点击姓名可打开对应联系人。
+4. 重启后重新进入这笔商机，检查三个角色和两条关系。另一家公司的联系人不会列在选择框中。若将关系连成环，保存会提示修正，先前保存的关系仍可重新加载。
+
+截图左侧是原版的单一主要联系人字段，右侧展示这笔商机的三位实际联系人和两条提交关系。整套服务重启后，Jess → Li、Li → Aya 仍链接到原来的联系人记录。[查看商机决策图谱截图](docs/verification/decision-map.png)
+
+扩展直接在设备内计算和保存。规则实现、工作区读写和对应的界面用例可在仓库内复核。[业务规则](src/sales-rules.cjs) · [工作区数据与任务](src/sales-workbench.cjs) · [界面验收](e2e/crm-browser.mjs)
+
+## CSV 导入质量改进
+
+**CSV 导入预览可拦截必填数值空白。** 在原版 v0.31.3 的迁移包 `439e603` 中，公司登记号设为必填且默认值为 `900` 时，导入空单元格会悄悄保存成 `0`。Dopame 版在预览中标出已映射数值列里的空白单元格，确认时提示字段名称。销售可以直接在预览中补值，整批数据会在修正后写入。
+
+在 Rancher 的解压发布包中实测时，独立用例通过工作区元数据接口把 `Registration number` 设为必填，随后从 Companies → Options → Import 导入三家公司，登记号依次为 `101`、空白和 `0`。预览只标出了第二家。首次点击 Confirm，核对公司列表，新增记录为零。返回预览，在空白单元格填入 `102` 并再次确认后，从 PostgreSQL 读回的登记号依次为 `101`、`102`、`0`，每家公司各一条。[验收用例](e2e/crm-browser.mjs)
+
+构建时校验固定版本的前端文件摘要，并把同一份校验模块接入 Twenty 现有的行校验和确认按钮。[导入校验](src/csv-import.mjs) · [打包接入](scripts/apply-csv-preview.mjs)
+
+## 总管
+
+Companies、People、Opportunities 和 Settings 可通过文字链接进入。四项扩展的入口使用带名称和展开状态的按钮，输入框和下拉框有关联标签，记录名称可作为链接打开，加载、保存和失败会显示状态文字。原版看板的鼠标拖动已有原生窗口自动化用例。总管按自然语言操作全部五项的结果留待可用的总管环境实测。
+
+本版声明的额外总管 actions 数量为 **0**。本地工作区 GraphQL 接口用于 CRM 页面业务操作。
+
+<a id="build-check"></a>
 
 ## 构建与复核
 
@@ -69,11 +204,14 @@ bun run package:linux
 bun run package:dopame
 ```
 
-服务测试要以普通用户运行，因为 PostgreSQL 的 initdb 要求数据目录归普通用户所有。CI 从子模块和锁文件重建应用，运行服务测试、官方检查、构建和包审计。审计检查 Linux 程序、同文件启动入口、许可证、归档校验和与企业版目录。
+服务测试要以普通用户运行，因为 PostgreSQL 的 initdb 要求数据目录归普通用户所有。CI 从子模块和锁文件重建应用，运行服务测试、官方检查、构建和包审计。审计逐项检查 Linux 程序、同文件启动入口和许可证，比对归档校验和与前后端资源，并拒绝归档中出现 `ee/`、`enterprise/` 或 `enterprise-edition/` 目录。[构建与测试工作流](.github/workflows/check.yml) · [安装包审计](scripts/audit-package.mjs)
 
-2026 年 12 月 3 日在独立临时目录用官方 `acdev 2.0.7` 测试了含交接清单的源代码和已准备好的 Linux 资源。该 CLI 使用自带的 acde。把 Bun 和 Node 从 `PATH` 中移除后，官方后端示例依然能构建出 `backend/server.mjs`。[官方 2.0 变更说明](https://github.com/0x00-Community/acdev/blob/v2.0.7/README.zh-CN.md)
+<details>
+<summary>历史兼容性测试 · acdev 2.0.7</summary>
 
-这份 Twenty 迁移包在 macOS x86_64 和 Rancher 的 Linux x86_64 上均通过 2.0.7 的 `acdev check --platform linux`。构建时，2.0.7 拒绝 PostgreSQL 的 `libecpg.so` 符号链接。在测试副本中把库链接替换为同一份库文件，再将项目 SDK 同步到 2.0.7，构建仍停在 Twenty 现有 Bun 入口的 `node:module` 导入。当前发布流程使用上面列出的 1.2.3。
+12 月 3 日，在独立临时目录测试了含交接清单的旧版代码。2.0.7 自带的 acde 可在没有 Bun 和 Node 的 PATH 中构建官方后端示例。Twenty 通过了平台检查，构建先停在 PostgreSQL 的符号链接，再在测试副本中停在 Twenty 对 `node:module` 的导入。本项目提交和复核使用 1.2.3。[官方 2.0 变更说明](https://github.com/0x00-Community/acdev/blob/v2.0.7/README.zh-CN.md)
+
+</details>
 
 从生成的安装包运行界面回归测试，可以使用下面的命令。Chromium 测试会创建临时数据目录，操作五项功能，然后重启所有服务并用原账号再次登录。已有 Chromium 时，可通过 `CHROME_BIN` 指定其可执行文件。Dopame 的测试使用官方运行器和独立工作区，Linux 无 GPU 的机器需安装 `mesa-vulkan-drivers`。
 
@@ -83,51 +221,19 @@ bun run test:crm
 bun run test:dopame
 ```
 
-Chromium 验收还包含三个可单独运行的用例。`CSV` 验证必填数值的导入预览、补值和显式填写的 `0`。`worker` 核对公司创建事件、所属公司、操作人和页面时间线。`company handoff` 在全新工作区核对交接清单、跨公司隔离、已结商机、空清单及分页。
+Chromium 可按场景单独运行。`CSV` 验证必填数值的导入预览、补值和显式填写的 `0`。`worker` 核对公司创建事件、所属公司、操作人和页面时间线。`company handoff` 在全新工作区核对交接清单、跨公司隔离、已结商机、空清单及分页。`sales workbench` 共用一套安装和工作区，依次验证三项销售功能，再关闭所有服务、重新登录并复核。`five CRM flows` 用两套不同的业务数据跑核心操作。
 
 以下命令默认使用 `acdev build` 生成的 `.acde`。若要验证发布包，先将 `TWENTY_PACKAGE_DIR` 设为已经解压、包含 `web/` 和 `backend/` 的目录。
 
 ```sh
+node --test --test-name-pattern='five CRM flows' e2e/crm-browser.mjs
+node --test --test-name-pattern='sales workbench' e2e/crm-browser.mjs
 node --test --test-name-pattern=CSV e2e/crm-browser.mjs
 node --test --test-name-pattern=worker e2e/crm-browser.mjs
 node --test --test-name-pattern='company handoff' e2e/crm-browser.mjs
 ```
 
 Chromium 验收默认给后端启动、登录页加载和新工作区初始化各 240 秒。Dopame 原生窗口验收默认等待登录页和新工作区各 360 秒。资源受限的本地虚拟机可通过 `TWENTY_TEST_START_TIMEOUT_MS` 调整测试等待时间。
-
-## 核心功能怎么验
-
-1. 打开 Twenty，使用一个新的邮箱和密码注册，在引导页填写工作区和成员姓名。进入工作区后关闭并重新打开，使用同一账号登录。
-2. 在 Companies 创建公司，在 People 创建联系人并选择该公司。在 Opportunities 新建商机，选择同一公司及联系人。重新打开三条记录，检查关联名称。
-3. 在 Opportunities 的看板中将商机从 New 拖到 Meeting。刷新看板并打开商机详情，二者的阶段均应为 Meeting。
-4. 在 Settings → Data model 中选择 Companies，添加文本字段，回到公司详情填值并保存。重新打开公司，字段和值均应保留。
-5. 打开 Companies → Options → Import，选择仓库内的 CSV。在 Select column 中将 `Company label` 映射为 `Name`，点击 Next Step，核对两行预览并 Confirm。回到列表检查两家公司各出现一次。[验收 CSV](e2e/fixtures/companies.csv)
-
-### Rancher 验收记录
-
-2026 年 12 月 3 日在 Rancher Desktop 的 Linux x86_64 容器中断开外网，使用 Chromium 操作随包的 Twenty 原版界面。新账号创建了工作区。公司 `Rancher Harbor`、联系人 `Harbor Contact` 和商机 `Harbor Renewal` 的关联均可重新打开。商机由鼠标从 New 拖到 Meeting。公司新增的文本字段 `Harbor Tier` 保存为 `Gold verified`。两条 CSV 记录分别为 `Harbor Import North` 和 `Harbor Import South`，列表总数从 6 变为 8。
-
-关闭再启动包括 PostgreSQL 和 Redis 在内的整套服务，并退出再登录同一账号后，再次核对了上述数据。还从最终的压缩包解压到空目录，使用全新的浏览器会话重跑并验证了重启持久性。[安装包端到端测试](e2e/crm-browser.mjs)
-
-在 Rancher 的 Ubuntu 24.04 容器中，官方 `acdev check --platform linux`、`acdev build` 和包审计通过。断网后使用 `acdev test` 启动 Dopame 原生窗口，又从空工作区完成五项操作，包括鼠标拖拽、选择 CSV 文件和重开记录复核。[Dopame 原生窗口测试](e2e/workspace.e2e.ts)
-
-## 新功能
-
-**客户负责人交接清单。** 在 Companies 中打开一家公司，展开“客户负责人交接清单”（英文界面为 Handoff checklist）。接手人可以在同一处查看公司名称、当前负责人、关联联系人的职务和主邮箱，以及未结商机的阶段。点击姓名或商机名称即可打开对应记录。联系人和商机分别按每页 20 条加载。公司还没有负责人或关联记录时会显示对应的空状态。
-
-清单复用 Twenty 当前工作区的记录查询和访问权限。默认销售流程的成交阶段为 `CUSTOMER`。如果工作区配置了 `WON`、`LOST`、`CLOSED`、`CLOSED_WON` 或 `CLOSED_LOST`，清单也将这些阶段视为已结。其余阶段和未设置阶段的商机继续显示。实际更换负责人可在公司原有的 Account Owner 字段中操作。[交接清单实现](src/company-handoff.mjs) · [独立界面验收](e2e/crm-browser.mjs)
-
-Rancher 断网验收时，从最终压缩包启动新工作区，在 Handoff Harbor 的清单中看到了负责人 Harbor Tester、联系人 Mia Porter 和处于 Meeting 阶段的 Harbor Renewal。已成交的 Completed Sale 和另一家公司的记录均未出现在清单中。另一个客户先显示未分配负责人和两个空列表，加入 21 个联系人和 21 个未结商机后，分别展开第二页，两组记录均完整且各出现一次。
-
-**CSV 导入预览可拦截必填数值空白。** 在原版 v0.31.3 的迁移包 `439e603` 中，公司登记号设为必填且默认值为 `900` 时，导入空单元格会悄悄保存成 `0`。Dopame 版在预览中标出已映射数值列里的空白单元格，确认时提示字段名称。销售可以直接在预览中补值，整批数据会在修正后写入。
-
-在 Rancher 的解压发布包中实测时，独立用例通过工作区元数据接口把 `Registration number` 设为必填，随后从 Companies → Options → Import 导入三家公司，登记号依次为 `101`、空白和 `0`。预览只标出了第二家。首次点击 Confirm，核对公司列表，新增记录为零。返回预览，在空白单元格填入 `102` 并再次确认后，从 PostgreSQL 读回的登记号依次为 `101`、`102`、`0`，每家公司各一条。[验收用例](e2e/crm-browser.mjs)
-
-构建时校验固定版本的前端文件摘要，并把同一份校验模块接入 Twenty 现有的行校验和确认按钮。[导入校验](src/csv-import.mjs) · [打包接入](scripts/apply-csv-preview.mjs)
-
-## 总管
-
-总管可通过原版页面的链接、按钮和表单访问 Companies、People、Opportunities 和 Settings。当前版本声明的额外总管 actions 数量为 0。
 
 ## AI 工具
 

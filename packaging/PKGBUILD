@@ -1,6 +1,6 @@
 pkgname=twenty-dopame
 pkgver=0.31.3
-pkgrel=1
+pkgrel=2
 pkgdesc='Twenty CRM with local PostgreSQL and Redis for Dopame OS'
 arch=('x86_64')
 url='https://github.com/0x00-Migration/app-twenty-fangjixin'

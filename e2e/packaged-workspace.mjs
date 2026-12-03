@@ -70,14 +70,20 @@ export async function withWorkspace(scenario) {
   const email = 'rancher-' + randomUUID() + '@example.test'
   const password = 'T1!' + randomUUID()
 
-  async function openSession() {
-    browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || undefined })
+  async function openSession(loginEmail = email, loginPassword = password) {
+    browser ||= await chromium.launch({ executablePath: process.env.CHROME_BIN || undefined })
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
     const page = await context.newPage()
     page.setDefaultTimeout(60000)
+    page.on('crash', () => rejectBackend(Error('Chromium renderer crashed')))
+    page.on('pageerror', error => rejectBackend(Error('Unhandled browser exception: ' + error.message)))
+    page.on('dialog', async dialog => {
+      if (dialog.type() !== 'beforeunload') rejectBackend(Error('Unexpected browser dialog: ' + dialog.message()))
+      await dialog.dismiss().catch(() => {})
+    })
     await page.goto(origin, { timeout: startTimeout })
     await page.getByRole('button', { name: 'Continue With Email', exact: true }).click({ timeout: startTimeout })
-    for (const [placeholder, value] of [['Email', email], ['Password', password]]) {
+    for (const [placeholder, value] of [['Email', loginEmail], ['Password', loginPassword]]) {
       const field = page.getByPlaceholder(placeholder, { exact: true })
       await field.fill(value)
       await field.press('Enter')
@@ -85,11 +91,9 @@ export async function withWorkspace(scenario) {
     return page
   }
 
-  async function runScenario() {
-    await start()
-    const page = await openSession()
+  async function onboard(page, workspaceName) {
     const press = name => page.getByRole('button', { name, exact: true }).click()
-    await page.getByPlaceholder('Apple').fill('Harbor Workspace')
+    await page.getByPlaceholder('Apple').fill(workspaceName)
     await press('Continue')
     // Activating a new workspace creates its schema before the profile form appears.
     await page.getByPlaceholder('Tim').fill('Harbor', { timeout: startTimeout })
@@ -99,15 +103,30 @@ export async function withWorkspace(scenario) {
     await skip.or(page.getByRole('button', { name: 'Finish', exact: true })).first().waitFor()
     if (await skip.isVisible()) await skip.click()
     await press('Finish')
-    await page.getByRole('link', { name: 'Companies', exact: true }).waitFor()
+    await page.getByText(workspaceName, { exact: true }).waitFor({ timeout: startTimeout })
+  }
+
+  async function runScenario() {
+    await start()
+    const page = await openSession()
+    await onboard(page, 'Harbor Workspace')
+    async function createAnotherWorkspace() {
+      const second = await openSession('rancher-' + randomUUID() + '@example.test', 'T1!' + randomUUID())
+      await onboard(second, 'Seaward Workspace')
+      return second
+    }
     async function restartAndLogin() {
       await browser.close()
       browser = undefined
       await stop()
       await start()
-      return openSession()
+      const reopened = await openSession()
+      // The signed-out welcome screen previews the navigation links too. Wait for
+      // this account's workspace before a deep link can interrupt authentication.
+      await reopened.getByText('Harbor Workspace', { exact: true }).waitFor({ timeout: startTimeout })
+      return reopened
     }
-    await scenario({ page, restartAndLogin })
+    await scenario({ page, restartAndLogin, createAnotherWorkspace })
   }
 
   try {

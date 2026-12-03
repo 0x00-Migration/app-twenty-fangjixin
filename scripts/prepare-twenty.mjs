@@ -14,6 +14,7 @@ const image = 'twentycrm/twenty@sha256:9903c3b1463dffe8abbc3d1cea2d018af7d988d04
 const server = 'packages/twenty-server'
 const api = [
   'instrument',
+  'engine/core-modules/workspace/workspace.resolver',
   'engine/api/graphql/graphql-config/hooks/use-cached-metadata',
   'engine/api/graphql/graphql-query-runner/graphql-query-runner.service',
   'engine/api/graphql/graphql-query-runner/graphql-query-parsers/graphql-query-filter/graphql-query-filter-field.parser',

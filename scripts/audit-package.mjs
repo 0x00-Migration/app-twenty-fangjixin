@@ -16,12 +16,20 @@ assert.ok(!webEntry.includes('https://twentyhq.github.io/placeholder-images/work
   'The default workspace logo still requires an external network connection')
 assert.ok(webEntry.includes('from "./dopame-csv-import.js"'), 'The packaged browser entry must load CSV validation')
 assert.ok(webEntry.includes('from "./dopame-company-handoff.js"'), 'The packaged company page must load its handoff checklist')
+assert.ok(webEntry.includes('from "./dopame-sales-ui.js"'), 'The packaged CRM must open the sales workbench')
+assert.ok(webEntry.includes('n="sign-up-mock-record-table-id",r="companies-mock";return k(Of.Provider,'),
+  'The sign-in preview must supply its own list context on a cold authenticated deep link')
 const assets = new Map()
-for (const name of ['csv-import', 'company-handoff']) {
+for (const name of ['csv-import', 'company-handoff', 'sales-ui']) {
   const path = 'assets/dopame-' + name + '.js'
   const source = await readFile(new URL('../src/' + name + '.mjs', import.meta.url))
   assert.deepEqual(await readFile(join(pkg, 'web', path)), source, path)
   assets.set('front/' + path, { source, chunks: [] })
+}
+for (const name of ['sales-rules.cjs', 'sales-workbench.cjs']) {
+  assets.set('src/engine/core-modules/workspace/' + name, {
+    source: await readFile(new URL('../src/' + name, import.meta.url)), chunks: [],
+  })
 }
 assets.set('front/assets/index-BqUDOfxQ.js', { source: Buffer.from(webEntry), chunks: [] })
 const logoPath = 'icons/android/android-launchericon-192-192.png'

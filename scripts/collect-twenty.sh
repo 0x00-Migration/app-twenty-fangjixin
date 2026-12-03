@@ -8,6 +8,8 @@ node -e "const p = require('$base/package.json'); if (p.version !== '0.32.0-cana
 node /project/scripts/check-image.cjs
 node /project/scripts/apply-csv-preview.mjs "$base/dist/front/assets"
 node /project/scripts/apply-company-handoff.mjs "$base/dist/front/assets"
+node /project/scripts/apply-sales-workbench.mjs "$base/dist/front/assets"
+node /project/scripts/apply-signin-scope.mjs "$base/dist/front/assets"
 node /project/scripts/apply-workspace-logo.mjs "$base/dist/front"
 cd /app
 for format in cjs esm; do
@@ -28,6 +30,7 @@ mkdir -p "$sharp/vendor/8.14.5/linux-x64"
 tar -xf /stage/libvips.tar -C "$sharp/vendor/8.14.5/linux-x64"
 tar -xzf /stage/sharp-linux.tgz -C "$sharp"
 cp -R /stage/overrides/. "$base/dist/src/"
+cp /project/src/sales-rules.cjs /project/src/sales-workbench.cjs "$base/dist/src/engine/core-modules/workspace/"
 rm "$base/dist/src/main.js" "$base/dist/src/queue-worker/queue-worker.js"
 printf '%s\n' 'window._env_ = { REACT_APP_SERVER_BASE_URL: window.location.origin };' > "$base/dist/front/env-config.js"
 # Keep upstream's generated production dependency list while publishing its pinned patch version.
