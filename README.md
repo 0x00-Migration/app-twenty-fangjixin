@@ -26,6 +26,8 @@ sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-1-x86_64.pkg.tar.z
 
 上述镜像的客机桌面缺少本地系统包图形安装入口。Mac 图形脚本依赖宿主机的 acdev 测试通道。工作区的默认 Twenty Logo 已随包分发，离线使用时从应用自身加载。系统启动器显示团队图标，CRM 内显示 Twenty 的品牌图案。上游随新工作区创建的示例联系人使用外部头像，断网时这些照片无法加载。
 
+在 2 核、3 GB 内存的干净 x86_64 测试虚拟机中，安装后系统核对了 1,521 个文件，缺失 0 个。重新登录桌面，从启动器打开 Twenty 后约 6 分钟出现注册页。当时这台 Mac 也在运行 Rancher 界面测试。两者并行时，Rancher 原生窗口测试有一次把商机拖到 Meeting 的位置后，列计数在 90 秒内没有更新。关闭虚拟机后，用相同代码在 Rancher 单独重跑，五项操作全部通过，包括拖动后离开看板再返回检查阶段。
+
 ## 原项目
 
 - 上游为 [twentyhq/twenty](https://github.com/twentyhq/twenty/tree/eeb8fff7076c711063ef5de6e1c717ce7f124047)。`upstream/` 子模块固定在 AGPL 版本 `v0.31.3`，提交 `eeb8fff7076c711063ef5de6e1c717ce7f124047`。原项目许可证见 [LICENSE](LICENSE)。
