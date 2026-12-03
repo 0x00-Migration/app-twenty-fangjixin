@@ -45,12 +45,23 @@ jobs:
       - run: acdev build
       - run: node scripts/audit-package.mjs
       - run: bun run package:linux
+      - name: Build the system installer from the audited portable package
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends makepkg pacman-package-manager fakeroot libarchive-tools file zstd
+          sudo install -d /var/lib/pacman/local /var/lib/pacman/sync
+          sudo pacman -Q > /dev/null
+          bun run package:dopame
+          mkdir "$RUNNER_TEMP/twenty-system"
+          bsdtar -xf dist/*.pkg.tar.zst -C "$RUNNER_TEMP/twenty-system"
+          app="$RUNNER_TEMP/twenty-system/usr/share/acde/packages/twenty"
+          for part in package.json web backend; do diff -qr --no-dereference ".acde/$part" "$app/$part"; done
+          test -x "$app/backend/runtime/native/postgres/bin/initdb"
+          test -z "$(find "$RUNNER_TEMP/twenty-system/usr/share/acde" -not -type l -perm /022 -print -quit)"
       - name: Verify the distributed CRM in Chromium
         run: |
           bunx playwright-core install --with-deps chromium
-          mkdir "$RUNNER_TEMP/twenty-package"
-          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/twenty-package"
-          bun run test:crm "$RUNNER_TEMP/twenty-package"
+          bun run test:crm "$RUNNER_TEMP/twenty-system/usr/share/acde/packages/twenty"
       - name: Verify the application in the Dopame runtime
         run: |
           sudo apt-get install -y mesa-vulkan-drivers libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 libpipewire-0.3-0t64
@@ -58,6 +69,13 @@ jobs:
           bun run test:dopame
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: package-${{ github.sha }}
           path: dist/*.tar.gz
+          if-no-files-found: error
+          archive: false
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: dist/*.pkg.tar.zst
+          if-no-files-found: error
+          archive: false
           retention-days: 30
