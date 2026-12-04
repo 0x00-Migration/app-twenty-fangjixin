@@ -3,7 +3,7 @@ import { createServer as createHttpServer } from 'node:http'
 import { connect, createServer as createSocketServer } from 'node:net'
 import { join } from 'node:path'
 import { mkdir, unlink } from 'node:fs/promises'
-import { installationSecrets, unpackTwenty } from './installation.mjs'
+import { desktopDataDirectory, installationSecrets, unpackTwenty } from './installation.mjs'
 import { startServices } from './services.mjs'
 
 const startupPage = `<!doctype html><html lang="zh"><meta charset="utf-8"><title>Twenty</title>
@@ -137,6 +137,12 @@ export async function supervise({ runtime, entry, data, sockets, port }) {
     http.on('error', fail)
     http.listen(port)
     await mkdir(data, { recursive: true, mode: 0o700 })
+    const persistent = await desktopDataDirectory(data)
+    if (persistent !== data) {
+      data = persistent
+      await mkdir(data, { recursive: true, mode: 0o700 })
+      console.info('[twenty] using persistent desktop app storage')
+    }
     const cwd = await unpackTwenty(runtime, data)
     if (stopped) return
     await removeStaleSocket(upstreamSocket)

@@ -2,11 +2,27 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { createReadStream, existsSync } from 'node:fs'
-import { link, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { link, mkdir, mkdtemp, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import { x as extract } from 'tar'
 
 const run = promisify(execFile)
+
+export async function desktopDataDirectory(data) {
+  const base = dirname(dirname(data))
+  if (process.platform !== 'linux' || basename(base) !== 'acde' || data !== join(base, 'apps/twenty')) return data
+  const privateStore = join(base, 'storage/app-twenty')
+  if (!existsSync(privateStore)) return data
+  // The December desktop mounts this app's private store on disk, but its
+  // advertised backend directory can be inside a disposable tmpfs home.
+  const isMemory = type => [0x01021994, 0x858458f6].includes(type >>> 0)
+  if (isMemory((await statfs(privateStore)).type)) return data
+  const durable = join(privateStore, 'backend')
+  if (isMemory((await statfs(data)).type)) return durable
+  // Existing installations keep their authoritative database across OS upgrades.
+  if (!existsSync(join(data, 'postgres/PG_VERSION')) && existsSync(join(durable, 'postgres/PG_VERSION'))) return durable
+  return data
+}
 
 export async function unpackTwenty(runtime, data) {
   const expected = (await readFile(join(runtime, 'twenty.sha256'), 'utf8')).trim()
