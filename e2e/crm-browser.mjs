@@ -17,6 +17,77 @@ async function capture(page, filename) {
   await page.screenshot({ path: join(directory, filename + '.png'), animations: 'disabled' })
 }
 
+async function verifyListHeader(page) {
+  const name = page.getByRole('columnheader', named('Name'))
+  const resize = name.getByRole('separator')
+  const width = await name.evaluate(cell => Number.parseFloat(getComputedStyle(cell).minWidth))
+  const grip = await resize.evaluate(handle => {
+    const bounds = handle.getBoundingClientRect()
+    const y = bounds.top + bounds.height / 2
+    for (let x = Math.ceil(bounds.left); x < bounds.right; x++) {
+      if (document.elementFromPoint(x, y) === handle) return { x, y }
+    }
+  })
+  assert.ok(grip, 'Name column resize handle must accept pointer events')
+  const { x, y } = grip
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 48, y, { steps: 8 })
+  await page.mouse.up()
+  const resized = () => page.waitForFunction(minimum => {
+    const header = [...document.querySelectorAll('thead th')].find(cell => cell.textContent.trim() === 'Name')
+    return header && Number.parseFloat(getComputedStyle(header).minWidth) >= minimum
+  }, width + 20)
+  await resized()
+
+  const otherColumn = page.locator('#record-table-header th').nth(3)
+  await otherColumn.locator('span').filter({ hasText: /.+/ }).first().click()
+  const hide = page.getByText('Hide', { exact: true })
+  await hide.waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('link', named('People')).click()
+  await page.getByRole('columnheader', { name: /^job title$/i }).waitFor()
+  await page.getByRole('link', named('Companies')).click()
+  await recordRow(page, 'Airbnb').waitFor()
+  await resized()
+
+  await name.hover()
+  await name.getByRole('button').click()
+  const input = page.getByPlaceholder('Name', { exact: true })
+  await input.fill('Header test company')
+  await input.press('Enter')
+  await recordRow(page, 'Header test company').waitFor()
+}
+
+async function measureListSwitches(page, { company, person }) {
+  const samples = { People: [], Companies: [] }
+  for (let round = 0; round <= 6; round++) {
+    for (const [list, record] of [['People', person], ['Companies', company]]) {
+      const elapsed = await page.getByRole('link', named(list)).evaluate(async (link, { list, record }) => {
+        const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+        const ready = () => {
+          if (!location.pathname.endsWith('/objects/' + list.toLowerCase())) return false
+          const name = [...document.querySelectorAll('thead th')].find(cell => cell.textContent.trim() === 'Name')
+          return name && [...document.querySelectorAll('tbody tr')].some(row =>
+            row.cells[name.cellIndex]?.textContent.includes(record) && row.getClientRects().length > 0)
+        }
+        const start = performance.now()
+        link.click()
+        while (!ready()) {
+          if (performance.now() - start > 30000) throw Error('Timed out displaying ' + record)
+          await frame()
+        }
+        await frame()
+        await frame()
+        if (!ready()) throw Error('Record disappeared on ' + list)
+        return Math.round(performance.now() - start)
+      }, { list, record })
+      if (round > 0) samples[list].push(elapsed)
+    }
+  }
+  console.log('Warm list navigation in milliseconds', JSON.stringify(samples))
+}
+
 async function addNamed(page, name) {
   await page.getByRole('button', named('Add')).click()
   const input = page.getByPlaceholder('Name', { exact: true })
@@ -153,9 +224,13 @@ test('five CRM flows run twice on the same workspace and survive two full restar
   await page.getByRole('link', named('Companies')).click()
   const airbnb = page.getByRole('row').filter({ has: page.getByText('Airbnb', { exact: true }) })
   await airbnb.getByText('A', { exact: true }).waitFor()
+  await t.test('column resizing, the column menu and header creation work across list switches', () => verifyListHeader(page))
   const workspace = async tab => (await graphql(tab, '/metadata', '{ currentWorkspace { id displayName } }')).currentWorkspace
   const first = await workspace(page)
   await exerciseRound(page, rounds[0])
+  if (process.env.TWENTY_MEASURE_SWITCHES === '1' || process.env.CI === 'true') {
+    await measureListSwitches(page, rounds[0])
+  }
   page = await restartAndLogin()
   await verifyRound(page, rounds[0])
   const second = await createAnotherWorkspace()
@@ -180,9 +255,14 @@ async function graphql(page, endpoint, query, variables = {}) {
   const cookie = (await page.context().cookies(page.url())).find(item => item.name === 'tokenPair')
   assert.ok(cookie, 'The new workspace has an authenticated session')
   const { accessToken } = JSON.parse(decodeURIComponent(cookie.value))
+  const readOnly = /^(?:query\b|\{)/.test(query.trimStart())
   const response = await page.request.post(new URL(endpoint, page.url()).href, {
     headers: { authorization: 'Bearer ' + accessToken.token },
     data: { query, variables },
+    maxRetries: readOnly ? 1 : 0,
+  }).catch(error => {
+    // Playwright's full transport error contains the session headers.
+    throw new Error(String(error.message).split('\n')[0])
   })
   assert.equal(response.status(), 200)
   const { data, errors } = await response.json()
