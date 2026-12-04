@@ -79,8 +79,9 @@ test('registers a workspace and manages CRM records in the Dopame window', { tim
   await expect(button('Finish')).toBeHidden({ timeout: 45000 })
 
   await activate(link('Companies'))
-  // The toolbar can render before the initial company list accepts edits.
-  await visible(chip('Airbnb'))
+  // Virtualized rows appear after their headers on a cold desktop.
+  await visible(window.getByRole('columnheader', { name: 'Name', exact: true }))
+  await visible(window.locator('tbody [data-testid="chip"]').first())
   await activate(button('Add'))
   await visible(input('Name'))
   await input('Name').fill('Rancher Harbor')
@@ -117,13 +118,32 @@ test('registers a workspace and manages CRM records in the Dopame window', { tim
   const target = window.locator('[data-rfd-droppable-id]').nth(2)
   const card = window.locator('[data-rfd-drag-handle-draggable-id]').filter({ hasText: 'Harbor Renewal' }).first()
   await visible(card)
-  const from = await card.evaluate(el => { const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 17 } })
-  const to = await target.evaluate(el => { const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + 16 } })
+  const from = await card.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    return { x: rect.left + rect.width / 2, y: rect.top + 17, offset: rect.height / 2 - 17 }
+  })
+  const to = await target.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    const top = Math.max(0, rect.top)
+    const bottom = Math.min(el.ownerDocument.documentElement.clientHeight, rect.bottom)
+    return { x: rect.left + rect.width / 2, y: (top + bottom) / 2, id: el.getAttribute('data-rfd-droppable-id') }
+  })
+  const announcements = window.locator('[id^="rfd-announcement-"]')
   await window.mouse.move(from.x, from.y)
   await window.mouse.down()
-  await window.mouse.move(from.x + 12, from.y, { steps: 5 })
-  await window.mouse.move(to.x, to.y, { steps: 42 })
-  await window.mouse.up()
+  try {
+    await window.mouse.move(from.x + 12, from.y, { steps: 5 })
+    await expect(announcements.filter({ hasText: 'You have lifted an item' })).toHaveCount(1, { timeout: 30000 })
+    // DnD selects the receiving column by the dragged card's center.
+    await window.mouse.move(to.x, to.y - from.offset, { steps: 42 })
+    // The accessibility snapshot truncates announcements containing two UUIDs.
+    await expect.poll(() => target.evaluate((element, id) =>
+      Array.from(element.ownerDocument.querySelectorAll('[id^="rfd-announcement-"]')).some(region =>
+        region.textContent?.replace(/\s+/g, ' ').includes('to list ' + id),
+      ), to.id), { timeout: 30000 }).toBe(true)
+  } finally {
+    await window.mouse.up()
+  }
   const meetingCard = target.getByRole('button', { name: /Harbor Renewal/ })
   await visible(meetingCard)
 

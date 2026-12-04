@@ -90,3 +90,22 @@ Mac 安装脚本的选包处理函数使用同次 CI 的 .pkg.tar.zst，经过 a
 该发布包桌面进程组 memory.max 为 1,073,741,824 字节，memory.peak 为 992,882,688 字节。memory.events 的 high 为 10,368，max、oom 和 oom_kill 都为 0。
 
 隔离的可见 acdev 测试窗口在本镜像上的两次复核。首次在 Add 后等待 Name 输入超时，第二次在初始列表中等待 Airbnb 行超时。第二次的语义快照显示 All · 5、Name 列头和五个复选框，行文本未呈现。上面的系统启动器截图可以读到 Airbnb 和其余五家公司的名称。
+
+
+安装与持久存储修复合入比赛 main 后的发布实物
+主分支提交 3c4320327642d2e776ff7b6825bd2a407924032d
+Check and build https://github.com/0x00-Migration/app-twenty-fangjixin/actions/runs/47306470804
+构建日志回读 acdev 1.2.3。服务测试 16/16、Chromium 9/9（含子用例）、Dopame 原生窗口 1/1。打包审计 60,955 项通过。
+下载该次主分支 CI 的两个原文件，在主机核实 SHA-256，与 GitHub 发布值一致。
+380d03ca2a3518f210d979190803fe2e5d3b845af751a61353b259471ff64179  twenty-dopame-v0.31.3-linux-x64.tar.gz
+db0f09dfcb965bc0e096189a04b219ffa0b3765f0cfd4b8fddf46eca640db0bc  twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst
+在 12 月 3 日稳定镜像中从普通账号的“下载”再次核对归档哈希。UID 1000 连续两次运行 README 的安装命令，两次均显示“Twenty 已安装”。随包 initdb 可执行，旧版路径和当前路径的 PG_VERSION 均为 65026:533844，与重装前相同。
+Mac 脚本的选包处理函数将同次主分支 CI 的系统包装进测试设备。系统回读 Twenty 0.31.3-2，1,522 个文件、缺失 0。两个标准包的 package.json、web、backend 逐项比较完全相同。
+
+同一份主分支用户包在设备的可见原生窗口中完成五项
+运行 acdev 1.2.3 原生测试驱动，读取 /home/dopame/.local/share/acde/packages/twenty，ACDEV_TEST_HEADLESS=0。窗口使用实际桌面尺寸，测试账号与前面的 Stable Harbor 复装记录隔离。
+一次复核中，拖动结束的系统窗口截图已显示 New 0、Meeting 1，卡片是 Harbor Renewal，关联 Rancher Harbor 和 Harbor Contact。驱动的无障碍快照截短了包含两个列标识的播报，按播报尾部匹配的断言超时。README 里的原生看板截图来自这次主分支实物。
+调整验收用例，在添加记录前等首条公司出现。拖动时按卡片中心对准目标列，读取完整的拖动播报确认进入该列后才松开鼠标。没有更改 CRM 的商机或看板实现。
+重新从全新测试账号完成工作区注册、创建并关联公司/联系人/商机、从 New 拖到 Meeting、新增 Harbor Tier 并保存 Gold verified、导入 Harbor Import North 和 Harbor Import South。再次进入看板和公司详情，阶段与字段均可读回。
+(pass) registers a workspace and manages CRM records in the Dopame window [428902.48ms]
+1 pass，0 fail，111 次 expect()。用例 429 秒，设备驱动进程退出码为 0。
