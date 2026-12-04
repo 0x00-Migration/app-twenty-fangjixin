@@ -22,3 +22,34 @@ c20203fbf418c1eb92495d565a20448e06dc624ef626205edac8c272210d66f9  twenty-dopame-
 Twenty 已安装。请在启动器搜索 Twenty。若尚未出现，请注销桌面并重新登录。
 dopame 700 /home/dopame/.local/share/acde/packages/twenty
 dopame 755 /home/dopame/.local/share/acde/packages/twenty/backend/runtime/native/postgres/bin/initdb
+
+使用合并后的主分支系统包，设备内单独的 Chromium 测试驱动
+同一工作区跑五项核心流程两轮，每轮后关闭浏览器及全部四个服务，重新登录后逐条读回，通过（617 秒）。
+CSV 必填数值空白的拦截、补值以及显式 0，通过（235 秒）。worker 创建公司时间线事件，通过（230 秒）。
+与桌面复核并行时，交接清单和续约清单的按钮曾超过独立用例的 20 秒点击等待。交接清单单独重跑通过（305 秒）。
+
+系统启动器中的 Twenty 单独受 1 GiB 内存上限约束。原包把约 582 MiB 运行文件展开到内存盘。
+原包启动期间 cgroup 的 oom_kill 计数达到 2。随后修正本应用的持久存储路径，并把 PostgreSQL shared_buffers 调为 32 MB。
+server 和 worker 继续以两个进程运行同一个 backend/server.js，两个 Bun 子进程均使用 --smol。
+
+设备修复版构建
+应用源码 04a8917，安装器源码 1631959。应用资源来自上述主分支归档，修复后的后端入口由 acdev 1.2.3 重新编译。
+acdev check --platform linux 与 acdev build 通过。审计检查了 60,955 项、服务、双模式入口、许可证以及归档哈希。
+本地修复版产物 SHA-256（不同构建以各自发布的哈希为准）
+8366c643f98a4e77e6d04758c5490a0360a53e0e41cc3b51425388a1ff4b1fbe  twenty-dopame-v0.31.3-linux-x64.tar.gz
+d7c61fa95a69798617be46f4e452dbb56525caa8d1448bfd98f942c627f7798f  twenty-dopame-install-x86_64.sh
+Rancher Desktop 的 Linux 非 root 账号断网运行 16 项回归，全数通过。包括真实 PostgreSQL 重启、旧库升级、活跃的数据库、并发重装与归档校验失败。
+
+从旧目录布局升级的复验
+用启动器中的 Twenty 注册测试账号和 Stable Harbor 工作区。关闭窗口后，PostgreSQL 日志确认正常关库。
+在同一测试设备备份完整数据库，使用这份工作区重建旧版目录布局，再由普通桌面账号断网安装上述修复版。
+升级前旧路径的 postgres/PG_VERSION 为设备号与 inode 65026:533844。升级后新、旧两个路径都仍为 65026:533844。
+旧目录成为 ../storage/app-twenty/backend 的相对链接。对照升级前的独立备份，原登录密钥逐字节相同。
+从桌面重新打开后仍进入原账号的 Stable Harbor 工作区，继续完成成员资料。内核给 Twenty 的 memory.max 保持 1073741824 字节。
+16:01:01 选用持久磁盘。16:01:16 迁移完成。16:02:12 worker 就绪。16:02:14 server 就绪。
+在设备自带的桌面窗口完成成员资料，跳过同步，在 Stable Harbor 中新建公司 Stable Harbor 1203，列表从 5 行变为 6 行。
+这个桌面进程组 memory.peak 为 1011060736 字节，memory.events 中 max、oom 和 oom_kill 均为 0。
+点窗口的关闭按钮。确认 postgres/postmaster.pid 消失后，UID 1000 在断网状态再装同一份 .sh，PG_VERSION 的 inode 仍为 65026:533844。
+点桌面搜索、输入 Twenty、点「应用」中的 Twenty。16:08:01 使用原磁盘，16:08:43 worker 就绪，16:08:46 server 就绪。
+窗口再次显示 Stable Harbor、6 条公司。第一行是 Stable Harbor 1203，创建人为 Stable Tester。
+再次打开的进程组 memory.peak 为 1003012096 字节，max、oom 和 oom_kill 均为 0。两次都触发过 memory.high 的内存回收。

@@ -6,7 +6,7 @@ Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、T
 
 | 复核目标 | 从哪里开始 | 可核对的结果 |
 | --- | --- | --- |
-| 安装、首次打开 | [安装与首次启动](#install) | 12 月 3 日稳定镜像可用普通账号离线安装；从启动器打开后，应用自动初始化服务 |
+| 安装、首次打开 | [安装与首次启动](#install) | 12 月 3 日稳定镜像可用普通账号离线安装。从启动器打开后，应用自动初始化服务 |
 | 官方五项与重启保留 | [核心功能与两轮数据](#core-check) | 公司名称、关联人、商机阶段、自定义字段和 CSV 记录可逐条对照 |
 | 四项扩展 | [交接清单](#handoff) · [销售预测](#forecast) · [续约](#renewal) · [决策图谱](#decision-map) | 每项都有正常操作、对照数据和可复查的结果 |
 | 已经实际跑过哪些步骤 | [本版验收记录](#verification) | 可按设备镜像、Rancher 原生窗口和 Chromium 查到各自的实测范围 |
@@ -27,7 +27,7 @@ Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、T
    sh "$(xdg-user-dir DOWNLOAD)/twenty-dopame-install-x86_64.sh"
    ```
 
-2. 看到“Twenty 已安装”后，打开桌面启动器，搜索 **Twenty**。当前会话若未显示该入口，注销桌面并以同一账号重新登录。在启动器中点带团队图标的 **Twenty**。
+2. 看到“Twenty 已安装”后，点桌面右上角的放大镜，搜索 **Twenty**，从「应用」结果中点 **Twenty**。如果当前会话没有这项，注销桌面并以同一账号重新登录。[稳定镜像的启动器截图](docs/verification/dopame-1203-launcher.png)
 3. 首次打开时，应用会在本机初始化数据库和队列，执行迁移，启动 server 和 worker。出现 **Continue With Email** 后注册账号、工作区和成员，便可开始下面的五项操作。再次安装时先关闭 Twenty，然后用原账号运行同一个安装包。客户资料、登录密钥、上传文件和队列保存在应用目录之外。[核心功能与两轮数据](#core-check)
 
 安装位置为 `$XDG_DATA_HOME/acde/packages/twenty`，默认是 `~/.local/share/acde/packages/twenty`。普通用户对自己的目录有写权限，全程无需管理员密码、pacman、手工配置数据库或安装依赖。设备端首次安装仍有上面的一行终端命令。12 月 3 日稳定镜像的“文件”打开本地 `.pkg.tar.zst` 时，桌面提示缺少对应程序，所以图形双击系统包仍有局限。[Dopame 官方安装目录和发现规则](https://docs.dopame.ai/zh/guide/install/) · [稳定镜像上的实际提示](docs/verification/dopame-1203-package-open.png)
@@ -44,7 +44,7 @@ Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、T
 
 工作区的默认 Twenty Logo 已随包分发，离线使用时从应用自身加载。系统启动器显示团队图标，CRM 内显示 Twenty 的品牌图案。上游随新工作区创建的示例联系人使用外部头像，断网时这些照片无法加载。
 
-冷启动需要展开运行文件并完成上游数据库迁移。12 月 4 日单独运行 11 月 22 日镜像的 2 核、3 GiB 临时虚拟机，从点击 Twenty 到 server 报告就绪约 57 秒。12 月 3 日与其他测试并行时，上一版约 6 分钟才显示注册页，同机的原生窗口测试还曾遇到拖动后 90 秒内未更新列计数，单独重跑后通过。
+首次打开会在本机展开约 582 MiB 运行文件并迁移数据库。12 月 3 日稳定镜像的测试虚拟机是 2 核、4 GiB，桌面为 Twenty 整体设置了 1 GiB 内存上限。使用已有工作区的两次启动，从应用进程启动到 server 就绪分别为 74 秒、46 秒。注册新工作区还要创建业务表，耗时随机器负载变化。设备上同时执行多套测试时曾出现按钮等待超时。[设备计时与内存记录](docs/verification/2026-12-04-stable.txt)
 
 在 11 月 22 日镜像的可见原生窗口验收中，首次创建工作区时有一帧采样只显示白色内容区。随后工作区导航自动出现，五项操作均完成。两次截图之间的连续空白时长尚未测定。
 
@@ -70,9 +70,13 @@ Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、T
 
 | 服务 | 随包版本 | 通信与存储 |
 | --- | --- | --- |
-| PostgreSQL | 16.16，pg_graphql 1.5.12 | `$ACDE_APP_SOCKETS/.s.PGSQL.5432`。关闭 TCP，数据在 `$ACDE_APP_DATA/postgres/` |
-| Redis | 7.2.17 | `$ACDE_APP_SOCKETS/redis.sock`。TCP 端口设为 0，AOF 写入 `$ACDE_APP_DATA/redis/` |
-| Twenty | v0.31.3 | 页面连接运行时的 `3000.sock`。初始化期间由 `boot.sock` 提供启动页，server 和 worker 就绪后转接到 `twenty.sock`。上传写入 `$ACDE_APP_DATA/files/` |
+| PostgreSQL | 16.16，pg_graphql 1.5.12 | `$ACDE_APP_SOCKETS/.s.PGSQL.5432`。关闭 TCP，CRM 数据目录中的 `postgres/` 保存账号、工作区、记录和自定义字段 |
+| Redis | 7.2.17 | `$ACDE_APP_SOCKETS/redis.sock`。TCP 端口设为 0，队列 AOF 写入 CRM 数据目录中的 `redis/` |
+| Twenty | v0.31.3 | 页面连接运行时的 `3000.sock`。初始化时由 `boot.sock` 提供启动页，server 和 worker 就绪后转接到 `twenty.sock`。CRM 数据目录中的 `files/` 保存上传文件，`secrets.json` 保存本机登录密钥 |
+
+**在哪里备份。** 12 月 3 日稳定镜像从桌面启动时，CRM 数据目录是当前账号的 `~/.local/share/acde/storage/app-twenty/backend/`。在直接提供磁盘型 `$ACDE_APP_DATA` 的旧运行环境，已有工作区沿用该目录。备份前先关闭 Twenty，等 PostgreSQL 退出，再复制整个 CRM 数据目录。只复制启动器下的应用包无法备份客户资料。[数据目录选择](src/installation.mjs)
+
+**从旧版升级。** 先关闭 Twenty，然后以原桌面账号运行本页的用户安装器。若旧位置已有数据库，安装器会把原目录整体移到本应用的持久存储，并在旧位置保留指向同一份数据的链接。迁移后在启动器打开，使用原账号复查客户。如果检测到两处分别已有数据，安装会停下来并显示两个位置，原数据均保留。[安装器](packaging/install-user.sh) · [升级回归用例](test/user-installer.test.mjs)
 
 现场需要额外安装的应用服务为 **0 个**。数据库、扩展、缓存、队列和默认字体都来自应用包。系统包声明的运行环境是 Dopame 自带的 `acdes` 和 `bun`，12 月 3 日稳定镜像自带 acdes 0.2.1 和 Bun 1.4.4。本次 x86_64 系统包约 118 MiB，安装文件约 169 MiB，首次启动还会在用户数据目录展开 Twenty 运行文件。[系统包定义](packaging/PKGBUILD)
 
@@ -111,7 +115,8 @@ Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、T
 
 | 环境与对象 | 运行和复核结果 |
 | --- | --- |
-| **12 月 3 日稳定镜像 · 设备端离线用户安装** | 初始系统和账号均未装 Twenty。账号 UID 1000 在终端运行用户安装器。安装结果与比赛 CI 系统包的清单、前端、后端逐项相同。阻断该账号对外新建连接后重复安装成功。[设备记录和产物摘要](docs/verification/2026-12-04-stable.txt) |
+| **12 月 3 日稳定镜像 · 设备端离线用户安装** | 初始系统和账号均未装 Twenty。首次对照使用比赛 `main` 合并四项扩展后构建的同一份应用归档，以 UID 1000 在终端运行用户安装器。清单、前端和后端逐项符合那次 CI 的系统包。阻断该账号对外新建连接后重复安装成功。下行记录随后修复存储路径后的桌面复验。[设备记录和两版产物摘要](docs/verification/2026-12-04-stable.txt) |
+| **同一稳定镜像 · 从系统启动器打开、重装、再打开** | 用真实测试工作区重建旧版数据目录，安装修复版后，旧登录密钥与原数据库均保留。在原工作区 `Stable Harbor` 新建公司 `Stable Harbor 1203`。关闭窗口，确认 PostgreSQL 退出，普通账号再次离线安装，从桌面搜索 Twenty 重新打开。原公司和创建人 `Stable Tester` 均可见。这两个桌面进程组的内存终止计数都为 0。[重装前](docs/verification/dopame-1203-company-before.png) · [重装后](docs/verification/dopame-1203-company-after.png) |
 | **同一稳定镜像 · 系统包中的 CRM** | 使用独立的 Chromium 测试工具，从系统包解出的应用在同一工作区完成官方五项两轮，两次重启之后仍读到原记录。必填 CSV 数值的拦截、补值和显式零，以及 worker 写入公司活动时间线的独立用例通过。[五项及独立用例](e2e/crm-browser.mjs) |
 | 11 月 22 日官方 x86_64 临时镜像 · 系统安装与桌面启动 | 新建独立写入层，安装前查无 Twenty。Mac 安装脚本将本版系统包一次装入镜像，系统文件检查为 1,522 项、缺失 0 项。限制普通桌面用户的外部连接后，从启动器打开 Twenty，迁移完成，server 和 worker 就绪，应用套接字返回 `status: ok`，窗口显示 **Continue With Email**。[设备原生窗口截图](docs/verification/dopame-1122.png) |
 | 同一镜像 · 已安装的系统包 · Dopame 原生窗口 | 临时测试目录中的官方 1.2.3 驱动直接打开 `/usr/share/acde/packages/twenty`，在设备实际窗口中完成五项核心操作。返回看板后，Meeting 卡片仍关联 Rancher Harbor 和 Harbor Contact。重开公司详情可见 Gold verified。[设备上的看板、公司和联系人](docs/verification/dopame-1122-board.png) |
