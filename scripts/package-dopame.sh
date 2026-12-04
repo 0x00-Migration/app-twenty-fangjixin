@@ -17,6 +17,17 @@ set -- ./*.pkg.tar.zst
 test "$#" -eq 1
 test -f "$1"
 filename=${1#./}
+# Compare both installation routes before publishing the system package.
+mkdir "$work/system" "$work/user"
+bsdtar -xf "$filename" -C "$work/system" usr/share/acde/packages/twenty
+tar -xOzf "$dist/$archive" install-user.sh > "$work/install-user.sh"
+for attempt in 1 2; do
+  XDG_DATA_HOME="$work/user" sh "$work/install-user.sh" "$dist/$archive"
+done
+for part in package.json web backend; do
+  diff -qr --no-dereference "$work/system/usr/share/acde/packages/twenty/$part" "$work/user/acde/packages/twenty/$part"
+done
+test -x "$work/user/acde/packages/twenty/backend/runtime/native/postgres/bin/initdb"
 output=$(mktemp "$dist/$filename.XXXXXX")
 cp "$1" "$output"
 chmod 644 "$output"

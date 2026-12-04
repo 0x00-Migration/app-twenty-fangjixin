@@ -65,7 +65,8 @@ test('offline installer preserves native executables, CRM data and earlier insta
       live.kill()
       await exit
     }
-    // After an abnormal exit the same marker remains, but the database is idle.
+    // The stale PID may even have been reused by an unrelated running process.
+    await writeFile(marker, process.pid + '\n' + postgres + '\n' + Math.floor(Date.now() / 1000) + '\n')
     await mkdir(join(persistent, 'postgres'), { recursive: true })
     await writeFile(join(persistent, 'postgres/PG_VERSION'), '16\n')
     await assert.rejects(install(), /两处|已有/)
@@ -74,6 +75,7 @@ test('offline installer preserves native executables, CRM data and earlier insta
     await mkdir(persistent)
     await install()
     assert.equal((await stat(data)).ino, (await stat(persistent)).ino)
+    await assert.rejects(access(join(persistent, 'postgres/postmaster.pid')), { code: 'ENOENT' })
     assert.equal(await readFile(join(persistent, 'existing-record'), 'utf8'), 'Harbor Renewal')
     await writeFile(join(persistent, 'new-record'), 'Second renewal')
     await install()
@@ -83,6 +85,21 @@ test('offline installer preserves native executables, CRM data and earlier insta
     await writeFile(join(app, 'unrelated'), 'keep')
     await assert.rejects(install())
     await access(join(app, 'unrelated'))
+    const output = join(dir, 'release')
+    const archive = join(output, 'twenty-dopame-v0.31.3-linux-x64.tar.gz')
+    await run('sh', [resolve('scripts/package-linux.sh'), src, output])
+    const portableHome = join(dir, 'portable user')
+    const installPortable = () => run('bash', ['-o', 'pipefail', '-c',
+      'tar -xOzf "$1" install-user.sh | sh -s -- "$1"', 'sh', archive], {
+      env: { ...process.env, XDG_DATA_HOME: portableHome },
+    })
+    await installPortable()
+    const installed = join(portableHome, 'acde/packages/twenty')
+    assert.equal(JSON.parse(await readFile(join(installed, 'package.json'))).version, '2')
+    assert.equal(await readlink(join(installed, 'backend/tool-link')), 'tool')
+    assert.equal((await stat(join(installed, 'backend/tool'))).mode & 0o111, 0o111)
+    await assert.rejects(access(join(installed, 'install-user.sh')), { code: 'ENOENT' })
+    await installPortable()
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

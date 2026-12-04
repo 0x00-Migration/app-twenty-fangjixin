@@ -19,12 +19,12 @@ Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、T
 
 ## 安装与首次启动
 
-**直接在 x86_64 Dopame OS 设备上安装。** 在比赛仓库的 **Actions → Check and build** 中选定要核对的 `main` 提交，到 **Artifacts** 下载 `twenty-dopame-install-x86_64.sh`，保留原文件名，存到当前账号的“下载”目录。它包含完整的 Twenty、PostgreSQL 和 Redis。下载结束即可断网。评审从源码重打包时，运行下文的构建步骤也会得到这份文件。[主分支构建记录](https://github.com/0x00-Migration/app-twenty-fangjixin/actions/workflows/check.yml?query=branch%3Amain) · [从源码生成安装包](#build-check)
+**直接在 x86_64 Dopame OS 设备上安装。** 在比赛仓库的 **Actions → Check and build** 中选择包含本 README 的 `main` 提交，从 **Artifacts** 下载 `twenty-dopame-v0.31.3-linux-x64.tar.gz`，保留原文件名，存到当前账号的“下载”目录。这一个文件包含 Twenty、PostgreSQL、Redis 和普通用户安装器。下载结束即可断网。评审从源码重打包时，`bun run package:linux` 会生成同名文件。[主分支构建记录](https://github.com/0x00-Migration/app-twenty-fangjixin/actions/workflows/check.yml?query=branch%3Amain) · [从源码生成安装包](#build-check)
 
-1. 登录平时使用 CRM 的普通桌面账号，打开系统自带的“终端”，运行下面这一行。安装器使用系统自带的 Bun 和归档工具。安装前会校验内含归档的 SHA-256，完整校验后才替换应用目录。
+1. 登录平时使用 CRM 的普通桌面账号，打开系统自带的“终端”，复制运行下面这一整行。它从刚下载的包中读出安装器。安装器会检查压缩文件完整性和应用清单，然后把程序完整替换到自己的用户目录。下载来源可以用构建页面给出的 SHA-256 核对。
 
    ```sh
-   sh "$(xdg-user-dir DOWNLOAD)/twenty-dopame-install-x86_64.sh"
+   pkg="$(xdg-user-dir DOWNLOAD)/twenty-dopame-v0.31.3-linux-x64.tar.gz" && tar -xOzf "$pkg" install-user.sh | sh -s -- "$pkg"
    ```
 
 2. 看到“Twenty 已安装”后，点桌面右上角的放大镜，搜索 **Twenty**，从「应用」结果中点 **Twenty**。如果当前会话没有这项，注销桌面并以同一账号重新登录。[稳定镜像的启动器截图](docs/verification/dopame-1203-launcher.png)
@@ -38,7 +38,9 @@ Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、T
 2. 用 macOS 自带的“脚本编辑器”打开脚本，点 ▶，选择系统包。标准虚拟机选“默认虚拟机”。独立测试目录选“选择目录…”，指定里面有 `run/` 的虚拟机目录。
 3. 看到“安装完成”后，回到 Dopame 登录桌面，依照上面第 2、3 步打开应用。这条路径由宿主机通过 acdev 开发通道安装系统包，位置为 `/usr/share/acde/packages/twenty`。同一账号同时有两种安装时，启动器优先使用用户包。[在 11 月 22 日测试镜像中实际找到的入口](docs/verification/dopame-launcher.png)
 
-同次构建的第三份产物 `twenty-dopame-v0.31.3-linux-x64.tar.gz` 保留原始应用目录、可执行位和库符号链接。用户安装器封装这份归档，系统包也从它生成。CI 将两种安装结果的 `package.json`、`web/`、`backend/` 与经过审计的 `.acde/` 逐项比对。[CI 工作流](.github/workflows/check.yml)
+比赛 CI 发布可移植归档和系统包，两者来自同一次构建。制作系统包时会用普通账号在临时目录安装、重装可移植归档，逐项对照两种安装的 `package.json`、`web/`、`backend/`，并检查数据库程序的可执行权限。CI 另将系统包与经过审计的 `.acde/` 比对。[制包和安装核对](scripts/package-dopame.sh) · [CI 工作流](.github/workflows/check.yml)
+
+自行构建时还可以运行 `bun run package:user`，得到包含同一归档的 `twenty-dopame-install-x86_64.sh`。把该文件放进设备的“下载”，运行 `sh "$(xdg-user-dir DOWNLOAD)/twenty-dopame-install-x86_64.sh"` 即可。这个版本先核对内嵌归档的 SHA-256，再执行同一套安装步骤。[自解包安装器生成脚本](scripts/package-user.sh)
 
 ### 已知限制
 
@@ -117,6 +119,8 @@ Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、T
 | --- | --- |
 | **12 月 3 日稳定镜像 · 设备端离线用户安装** | 初始系统和账号均未装 Twenty。首次对照使用比赛 `main` 合并四项扩展后构建的同一份应用归档，以 UID 1000 在终端运行用户安装器。清单、前端和后端逐项符合那次 CI 的系统包。阻断该账号对外新建连接后重复安装成功。下行记录随后修复存储路径后的桌面复验。[设备记录和两版产物摘要](docs/verification/2026-12-04-stable.txt) |
 | **同一稳定镜像 · 从系统启动器打开、重装、再打开** | 用真实测试工作区重建旧版数据目录，安装修复版后，旧登录密钥与原数据库均保留。在原工作区 `Stable Harbor` 新建公司 `Stable Harbor 1203`。关闭窗口，确认 PostgreSQL 退出，普通账号再次离线安装，从桌面搜索 Twenty 重新打开。原公司和创建人 `Stable Tester` 均可见。这两个桌面进程组的内存终止计数都为 0。[重装前](docs/verification/dopame-1203-company-before.png) · [重装后](docs/verification/dopame-1203-company-after.png) |
+| **同一稳定镜像 · 标准发布包** | 从「下载」中的单个 `.tar.gz` 按本页首行安装命令在独立用户目录安装并重装。两次都使用 UID 1000 和系统自带的工具。安装后的清单、前端和后端与上述实际打开的用户包逐项相同，数据库程序的执行权限保留。[设备记录](docs/verification/2026-12-04-stable.txt) |
+| **同一稳定镜像 · 安装后的三项销售扩展** | 在独立 Chromium 中调整概率并拖动看板，按人民币和美元核对预测。为同一续约期只建了一条任务，决策图谱只允许选择商机所属公司的联系人。关闭整套服务后重新登录，概率、任务链接和两条决策关系均保留，完成续约后本期任务变为 Done。四个业务场景都通过。[界面验收](e2e/crm-browser.mjs) |
 | **同一稳定镜像 · 系统包中的 CRM** | 使用独立的 Chromium 测试工具，从系统包解出的应用在同一工作区完成官方五项两轮，两次重启之后仍读到原记录。必填 CSV 数值的拦截、补值和显式零，以及 worker 写入公司活动时间线的独立用例通过。[五项及独立用例](e2e/crm-browser.mjs) |
 | 11 月 22 日官方 x86_64 临时镜像 · 系统安装与桌面启动 | 新建独立写入层，安装前查无 Twenty。Mac 安装脚本将本版系统包一次装入镜像，系统文件检查为 1,522 项、缺失 0 项。限制普通桌面用户的外部连接后，从启动器打开 Twenty，迁移完成，server 和 worker 就绪，应用套接字返回 `status: ok`，窗口显示 **Continue With Email**。[设备原生窗口截图](docs/verification/dopame-1122.png) |
 | 同一镜像 · 已安装的系统包 · Dopame 原生窗口 | 临时测试目录中的官方 1.2.3 驱动直接打开 `/usr/share/acde/packages/twenty`，在设备实际窗口中完成五项核心操作。返回看板后，Meeting 卡片仍关联 Rancher Harbor 和 Harbor Contact。重开公司详情可见 Gold verified。[设备上的看板、公司和联系人](docs/verification/dopame-1122-board.png) |

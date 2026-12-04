@@ -14,13 +14,24 @@ stage=$(mktemp -d "$base/packages/.twenty-install.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
 
-line=$(LC_ALL=C awk '$0=="__TWENTY_ARCHIVE__" {print NR+1; exit}' "$0")
-[ -n "$line" ] || fail '安装包缺少数据。请重新下载。'
-tail -n "+$line" -- "$0" > "$stage/payload.tar.gz"
-digest=$(sha256sum < "$stage/payload.tar.gz")
-[ "${digest%% *}" = '@PAYLOAD_SHA256@' ] || fail 'SHA-256 校验失败。请重新下载完整的安装包。'
+expected='@PAYLOAD_SHA256@'
+case "$expected" in
+  @*)
+    [ "$#" -eq 1 ] && [ -f "$1" ] || fail '请向安装器提供下载的 Twenty .tar.gz 发行包。'
+    archive=$1
+    gzip -t -- "$archive" || fail '发行包已损坏。请重新下载完整文件。'
+    ;;
+  *)
+    archive=$stage/payload.tar.gz
+    line=$(LC_ALL=C awk '$0=="__TWENTY_ARCHIVE__" {print NR+1; exit}' "$0")
+    [ -n "$line" ] || fail '安装包缺少数据。请重新下载。'
+    tail -n "+$line" -- "$0" > "$archive"
+    digest=$(sha256sum < "$archive")
+    [ "${digest%% *}" = "$expected" ] || fail 'SHA-256 校验失败。请重新下载完整的安装包。'
+    ;;
+esac
 mkdir "$stage/application"
-tar --no-same-owner --same-permissions -xzf "$stage/payload.tar.gz" -C "$stage/application"
+tar --no-same-owner --same-permissions -xzf "$archive" -C "$stage/application" package.json web backend
 
 is_twenty() {
   [ -f "$1/backend/server.js" ] && [ -f "$1/web/env-config.js" ] &&
@@ -50,7 +61,9 @@ legacy=$base/apps/twenty
 private=$base/storage/app-twenty/backend
 alias_path=../storage/app-twenty/backend
 if [ -f "$legacy/postgres/PG_VERSION" ] && ! [ "$legacy" -ef "$private" ]; then
+  stale_lock=
   if [ -e "$legacy/postgres/postmaster.pid" ]; then
+    stale_lock=$(stat -Lc '%d:%i:%s:%y' -- "$legacy/postgres/postmaster.pid")
     # PostgreSQL changes its working directory to the cluster it serves. A PID
     # in the lock file may belong to the desktop's private PID namespace.
     bun -e '
@@ -80,6 +93,13 @@ if [ -f "$legacy/postgres/PG_VERSION" ] && ! [ "$legacy" -ef "$private" ]; then
       rmdir -- "$private" 2>/dev/null || fail "两处已有数据，请检查 $legacy 和 $private。安装已停止，两处均已保留。"
     fi
     ln -sT -- "$alias_path" "$private"
+  fi
+  # Drop only the examined stale lock, before the exchange can be interrupted.
+  # PostgreSQL otherwise refuses a reused PID even if it belongs to another app.
+  lock=$legacy/postgres/postmaster.pid
+  if [ -e "$lock" ]; then
+    [ -n "$stale_lock" ] && [ "$(stat -Lc '%d:%i:%s:%y' -- "$lock")" = "$stale_lock" ] || fail 'PostgreSQL 状态已改变，请关闭 Twenty 后重试。'
+    rm -- "$lock"
   fi
   # If interrupted just before the exchange, the next install recognizes the
   # pending link. If interrupted just after, both paths already name the same data.

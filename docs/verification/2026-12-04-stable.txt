@@ -53,3 +53,17 @@ Rancher Desktop 的 Linux 非 root 账号断网运行 16 项回归，全数通�
 点桌面搜索、输入 Twenty、点「应用」中的 Twenty。16:08:01 使用原磁盘，16:08:43 worker 就绪，16:08:46 server 就绪。
 窗口再次显示 Stable Harbor、6 条公司。第一行是 Stable Harbor 1203，创建人为 Stable Tester。
 再次打开的进程组 memory.peak 为 1003012096 字节，max、oom 和 oom_kill 均为 0。两次都触发过 memory.high 的内存回收。
+
+标准发布包和自己的桌面账号
+将同一份经过 acdev 1.2.3 审计的应用放入标准可移植归档，包内含 install-user.sh。Linux 制包时再从该归档生成 .pkg.tar.zst。
+本机可移植归档 SHA-256 21e148934a93fbb7ae773ca37ef43f9b81d0cd9bc51031f525ce2a0a373f3188
+同一归档生成的可选本机自解包文件 SHA-256 572f3c90b44b6177c5e3027d0bf41d6c3f21064ecca86c0b53d5672fb9cb4a16
+将可移植归档放进设备普通账号的“下载”。按 README 的单行命令在独立 XDG_DATA_HOME 安装、再装。
+输出 UID 1000、两次“Twenty 已安装”。两份安装的 package.json、web、backend 逐项相同，initdb 可执行。
+用新的安装器独立构造一个旧版 PostgreSQL 16 实例，保留一个已被无关进程复用的 postmaster.pid。
+安装后用随包 pg_ctl 实际启动迁移后的数据库，返回 server is running，再正常关闭。Linux 的 16 项回归也全部通过。
+
+稳定镜像内已安装用户包，独立 Chromium 中的销售扩展
+加权预测区分币种、随看板阶段变化，通过。每个续约期只建一次任务，通过。
+决策图谱限制联系人公司、保存审批关系，通过。整套应用重启后，概率、续约任务、决策关系的读回和下一期推进，通过。
+sales workbench uses the same workspace after restart，通过（466 秒）。Node 汇总 5 项通过，0 项失败，含外层用例。

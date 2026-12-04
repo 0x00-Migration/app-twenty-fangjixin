@@ -79,7 +79,10 @@ test('registers a workspace and manages CRM records in the Dopame window', { tim
   await expect(button('Finish')).toBeHidden({ timeout: 45000 })
 
   await activate(link('Companies'))
+  // The toolbar can render before the initial company list accepts edits.
+  await visible(chip('Airbnb'))
   await activate(button('Add'))
+  await visible(input('Name'))
   await input('Name').fill('Rancher Harbor')
   await input('Name').press('Enter')
   await visible(chip('Rancher Harbor'))
@@ -105,6 +108,7 @@ test('registers a workspace and manages CRM records in the Dopame window', { tim
   await setRelation('Harbor Contact', 'Company', 'Rancher Harbor')
   await activate(link('Opportunities'))
   await activate(button('Add'))
+  await visible(input('Name'))
   await input('Name').fill('Harbor Renewal')
   await input('Name').press('Enter')
   await setRelation('Harbor Renewal', 'Company', 'Rancher Harbor')
