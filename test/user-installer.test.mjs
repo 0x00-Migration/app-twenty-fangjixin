@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { access, appendFile, chmod, mkdir, mkdtemp, readFile, readlink, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -49,14 +50,28 @@ test('offline installer preserves native executables, CRM data and earlier insta
     const persistent = join(dataHome, 'acde/storage/app-twenty/backend')
     await mkdir(join(data, 'postgres'))
     await writeFile(join(data, 'postgres/PG_VERSION'), '16\n')
-    await writeFile(join(data, 'postgres/postmaster.pid'), 'running')
+    // An unreadable/incomplete startup marker requires closing the old app.
+    await writeFile(join(data, 'postgres/postmaster.pid'), 'starting')
     await assert.rejects(install(), /PostgreSQL/)
-    await rm(join(data, 'postgres/postmaster.pid'))
+    const postgres = join(data, 'postgres')
+    const marker = join(postgres, 'postmaster.pid')
+    const live = spawn(process.execPath, ['-e', "process.title='postgres'; console.log('ready'); setInterval(() => {}, 5000)"], { cwd: postgres })
+    const exit = once(live, 'exit')
+    try {
+      await once(live.stdout, 'data')
+      await writeFile(marker, live.pid + '\n' + postgres + '\n' + Math.floor(Date.now() / 1000) + '\n')
+      await assert.rejects(install(), /PostgreSQL/)
+    } finally {
+      live.kill()
+      await exit
+    }
+    // After an abnormal exit the same marker remains, but the database is idle.
     await mkdir(join(persistent, 'postgres'), { recursive: true })
     await writeFile(join(persistent, 'postgres/PG_VERSION'), '16\n')
     await assert.rejects(install(), /两处|已有/)
     await access(join(data, 'existing-record'))
     await rm(persistent, { recursive: true })
+    await mkdir(persistent)
     await install()
     assert.equal((await stat(data)).ino, (await stat(persistent)).ino)
     assert.equal(await readFile(join(persistent, 'existing-record'), 'utf8'), 'Harbor Renewal')

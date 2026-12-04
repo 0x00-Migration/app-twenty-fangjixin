@@ -50,14 +50,35 @@ legacy=$base/apps/twenty
 private=$base/storage/app-twenty/backend
 alias_path=../storage/app-twenty/backend
 if [ -f "$legacy/postgres/PG_VERSION" ] && ! [ "$legacy" -ef "$private" ]; then
-  [ ! -e "$legacy/postgres/postmaster.pid" ] || fail '请先关闭正在使用原数据库的 Twenty，等待 PostgreSQL 正常退出后再安装。'
+  if [ -e "$legacy/postgres/postmaster.pid" ]; then
+    # PostgreSQL changes its working directory to the cluster it serves. A PID
+    # in the lock file may belong to the desktop's private PID namespace.
+    bun -e '
+      import { readFileSync, readdirSync, statSync } from "node:fs";
+      const data = process.argv[1];
+      const lock = readFileSync(data + "/postmaster.pid", "utf8").split("\n");
+      if (!/^-?[1-9][0-9]*$/.test(lock[0]) || !(Number(lock[2]) > 0)) process.exit(1);
+      const db = statSync(data);
+      for (const pid of readdirSync("/proc").filter(name => /^[0-9]+$/.test(name))) {
+        const proc = "/proc/" + pid;
+        try {
+          if (statSync(proc).uid !== process.getuid() || readFileSync(proc + "/comm", "utf8").trim() !== "postgres") continue;
+          const cwd = statSync(proc + "/cwd");
+          if (cwd.dev === db.dev && cwd.ino === db.ino) process.exit(1);
+        } catch (error) {
+          if (error.code !== "ENOENT" && error.code !== "ESRCH") process.exit(1);
+        }
+      }
+    ' "$legacy/postgres" || fail '请先关闭 Twenty，等待 PostgreSQL 正常退出后再安装。无法确认旧数据库已停止时，请检查其运行状态。'
+  fi
   [ ! -L "$legacy" ] || fail "原数据库使用自定义链接，请检查 $legacy。"
   mkdir -p "${private%/*}"
   if [ -L "$private" ]; then
     [ "$(readlink -- "$private")" = "$alias_path" ] || fail "持久存储已有其他链接，请检查 $private。"
-  elif [ -e "$private" ]; then
-    fail "两处已有数据，请检查 $legacy 和 $private。安装已停止，两处均已保留。"
   else
+    if [ -e "$private" ]; then
+      rmdir -- "$private" 2>/dev/null || fail "两处已有数据，请检查 $legacy 和 $private。安装已停止，两处均已保留。"
+    fi
     ln -sT -- "$alias_path" "$private"
   fi
   # If interrupted just before the exchange, the next install recognizes the
