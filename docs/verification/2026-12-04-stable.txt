@@ -109,3 +109,17 @@ Mac 脚本的选包处理函数将同次主分支 CI 的系统包装进测试设
 重新从全新测试账号完成工作区注册、创建并关联公司/联系人/商机、从 New 拖到 Meeting、新增 Harbor Tier 并保存 Gold verified、导入 Harbor Import North 和 Harbor Import South。再次进入看板和公司详情，阶段与字段均可读回。
 (pass) registers a workspace and manages CRM records in the Dopame window [428902.48ms]
 1 pass，0 fail，111 次 expect()。用例 429 秒，设备驱动进程退出码为 0。
+
+比赛 main 的 2437abe 发布包与 12 月 3 日稳定镜像
+GitHub Actions 47318284234。acdev 1.2.3 check、build、16 项回归、9 项 Chromium 测试及 1 项原生窗口测试通过。归档审计检查 60,955 项。
+从该次 CI 下载的两份原始文件实际 SHA-256
+3ba0f6c9d7bcdf93e0c13087140fdbf3f6799252e67c8dd392c82970d8d98748  twenty-dopame-v0.31.3-linux-x64.tar.gz
+7e860268d08be0ad617922fb6a4c61a35d328f9a25e7a5736a5ed2c3b9603ec3  twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst
+普通账号 UID 1000 复装两次，原数据库仍在。另在空 XDG_DATA_HOME 且没有可用网络路由的环境使用同一份压缩包安装，应用内容与已登记的用户包相同。系统包检查 1,522 个文件齐全。
+从本次安装的用户包打开可见的 Dopame 窗口，使用新账号完成官方五项操作。
+(pass) registers a workspace and manages CRM records in the Dopame window [266616.75ms]
+1 pass，0 fail，69 次 expect()，设备驱动进程退出码 0。
+
+同一份发布包从系统启动器打开原账号。设备为 2 vCPU、4 GiB，无交换区，桌面对 Twenty 设 1 GiB 上限。
+第一次 18:56:28 使用持久目录，18:57:34 worker 就绪，18:57:39 server 就绪。公司页能看到工作区和续约入口，约 15 分钟仍在显示占位行。桌面记录了内存回收，oom_kill 为 0。19:11:36 关闭窗口后确认 PostgreSQL 已退出。
+第二次 19:13:05 点击 Twenty，19:15:19 可见 All - Companies、6 家公司及首行 Stable Harbor 1203，创建人为 Stable Tester。数据库独立查询得到 6 家未删除公司，名为 Stable Harbor 1203 的恰有 1 家。这次 oom_kill 也为 0。截图见 dopame-1203-reopened-companies.png。
