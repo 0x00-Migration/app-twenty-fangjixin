@@ -1,11 +1,13 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdtemp, open, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, open, readFile, rm, writeFile } from 'node:fs/promises'
 import { connect, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { chromium } from 'playwright-core'
 
 // Run each case on its own installation data, bundled services and browser profile.
@@ -75,6 +77,11 @@ export async function withWorkspace(scenario) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
     const page = await context.newPage()
     page.setDefaultTimeout(60000)
+    page.on('request', request => {
+      if (new URL(request.url()).hostname === 'favicon.twenty.com') {
+        rejectBackend(Error('Opening CRM records requested an external company favicon'))
+      }
+    })
     page.on('crash', () => rejectBackend(Error('Chromium renderer crashed')))
     page.on('pageerror', error => rejectBackend(Error('Unhandled browser exception: ' + error.message)))
     page.on('dialog', async dialog => {
@@ -126,7 +133,16 @@ export async function withWorkspace(scenario) {
       await reopened.getByText('Harbor Workspace', { exact: true }).waitFor({ timeout: startTimeout })
       return reopened
     }
-    await scenario({ page, restartAndLogin, createAnotherWorkspace })
+    async function verifyOptionalDrivers() {
+      const digest = (await readFile(join(backend, 'runtime/twenty.sha256'), 'utf8')).trim()
+      const server = join(directory, 'data/runtime', digest, 'packages/twenty-server')
+      const probe = fileURLToPath(new URL('./verify-optional-drivers.mjs', import.meta.url))
+      await promisify(execFile)(process.env.BUN_EXECUTABLE || 'bun', [probe, server, directory], {
+        env: { ...process.env, PG_DATABASE_URL: 'postgres://twenty@localhost/postgres',
+          SERVER_URL: origin, FRONT_BASE_URL: origin, ACCESS_TOKEN_SECRET: 'test', REFRESH_TOKEN_SECRET: 'test' },
+      })
+    }
+    await scenario({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers })
   }
 
   try {

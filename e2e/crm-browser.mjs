@@ -136,7 +136,8 @@ async function verifyRound(fresh, { company, person, opportunity, field, value, 
   await savedCard.getByText(person, { exact: true }).waitFor()
 }
 
-test('five CRM flows run twice on the same workspace and survive two full restarts', () => withWorkspace(async ({ page, restartAndLogin, createAnotherWorkspace }) => {
+test('five CRM flows run twice on the same workspace and survive two full restarts', t => withWorkspace(async ({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers }) => {
+  await t.test('optional SDKs load on demand and their packaged drivers still work', verifyOptionalDrivers)
   const workspaceName = page.getByText('Harbor Workspace', { exact: true })
   await workspaceName.waitFor()
   const logo = await workspaceName.evaluate(async element => {
@@ -149,6 +150,9 @@ test('five CRM flows run twice on the same workspace and survive two full restar
     return image.naturalWidth > 0
   })
   assert.ok(logo, 'The navigation header must display its default workspace logo offline')
+  await page.getByRole('link', named('Companies')).click()
+  const airbnb = page.getByRole('row').filter({ has: page.getByText('Airbnb', { exact: true }) })
+  await airbnb.getByText('A', { exact: true }).waitFor()
   const workspace = async tab => (await graphql(tab, '/metadata', '{ currentWorkspace { id displayName } }')).currentWorkspace
   const first = await workspace(page)
   await exerciseRound(page, rounds[0])

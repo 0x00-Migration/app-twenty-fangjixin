@@ -1,8 +1,10 @@
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { createServer as createHttpServer } from 'node:http'
 import { connect, createServer as createSocketServer } from 'node:net'
 import { join } from 'node:path'
-import { mkdir, unlink } from 'node:fs/promises'
+import { mkdir, readFile, unlink } from 'node:fs/promises'
+import { migrateIfNeeded } from './database.mjs'
 import { desktopDataDirectory, installationSecrets, unpackTwenty } from './installation.mjs'
 import { startServices } from './services.mjs'
 
@@ -160,8 +162,11 @@ export async function supervise({ runtime, entry, data, sockets, port }) {
       AUTH_PASSWORD_ENABLED: 'true', IS_SIGN_UP_DISABLED: 'false', TELEMETRY_ENABLED: 'false',
       EMAIL_DRIVER: 'logger', LOG_LEVELS: 'error,warn,log',
     }
-    await run('migrate', cwd, env)
-    console.info('[twenty] schema migrations completed')
+    // Cover both the bundled adapter migrations and the exact upstream archive.
+    const revision = createHash('sha256').update(await readFile(entry))
+      .update(await readFile(join(runtime, 'twenty.sha256'))).digest('hex')
+    const migrated = await migrateIfNeeded(services.databaseUrl, revision, () => run('migrate', cwd, env))
+    console.info(migrated ? '[twenty] schema migrations completed' : '[twenty] stored schema revision verified')
     await Promise.all([run('server', cwd, env), run('worker', cwd, env)])
     ready = true
   } catch (error) {

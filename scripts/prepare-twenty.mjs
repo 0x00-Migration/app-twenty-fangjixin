@@ -21,6 +21,11 @@ const api = [
   'engine/api/graphql/graphql-query-runner/utils/compute-where-condition-parts',
   'engine/core-modules/cache-storage/cache-storage.module-factory',
   'engine/core-modules/message-queue/message-queue.module-factory',
+  'engine/core-modules/serverless/drivers/utils/compile-typescript',
+  'modules/calendar/calendar-event-import-manager/drivers/google-calendar/providers/google-calendar.provider',
+  'modules/connected-account/email-alias-manager/drivers/google/google-email-alias-manager.service',
+  'modules/connected-account/oauth2-client-manager/drivers/google/google-oauth2-client-manager.service',
+  'modules/messaging/message-import-manager/drivers/gmail/providers/gmail-client.provider',
 ]
 const modes = { server: 'main', worker: 'queue-worker/queue-worker' }
 const files = [...api, ...Object.values(modes)]
@@ -62,7 +67,8 @@ try {
         parser: { syntax: 'typescript', decorators: true, dynamicImport: true },
         transform: { legacyDecorator: true, decoratorMetadata: true },
       },
-      module: { type: 'commonjs' },
+      // Register the original drivers at boot and load their SDKs on the first call.
+      module: { type: 'commonjs', lazy: ['googleapis', 'typescript'] },
     })
     const code = compiled.code.replace(/require\((['"])src\/([^'"]+)\1\)/g, (_, quote, request) => {
       const relative = posix.relative(posix.dirname(name), request)

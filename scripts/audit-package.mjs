@@ -12,6 +12,8 @@ assert.equal(app?.backend?.entry, '/app/twenty/backend/server.js')
 assert.equal(app.icon, 'team', 'The November Dopame launcher needs its built-in team icon')
 const backend = join(pkg, 'backend')
 const webEntry = await readFile(join(pkg, 'web/assets/index-BqUDOfxQ.js'), 'utf8')
+assert.ok(!webEntry.includes('https://favicon.twenty.com/'),
+  'Company avatars must render locally without requesting a favicon for each customer domain')
 assert.ok(!webEntry.includes('https://twentyhq.github.io/placeholder-images/workspaces/twenty-logo.png'),
   'The default workspace logo still requires an external network connection')
 assert.ok(webEntry.includes('from "./dopame-csv-import.js"'), 'The packaged browser entry must load CSV validation')

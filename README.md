@@ -36,7 +36,7 @@ Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。�
 
 1. 启动比赛版 `acdev 1.2.3` 的 x86_64 虚拟机。从同一提交的 Artifacts 下载 `twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst`，并下载脚本原文件。[Mac 图形安装脚本](packaging/Install%20Twenty%20in%20VM.applescript)
 2. 用 macOS 自带的“脚本编辑器”打开脚本，点 ▶，选择系统包。标准虚拟机选“默认虚拟机”。独立测试目录选“选择目录…”，指定里面有 `run/` 的虚拟机目录。
-3. 看到“安装完成”后，回到 Dopame 登录桌面，依照上面第 2、3 步打开应用。这条路径由宿主机通过 acdev 开发通道安装系统包，位置为 `/usr/share/acde/packages/twenty`。同一账号同时有两种安装时，启动器优先使用用户包。在 12 月 3 日镜像上复跑脚本的选包处理后，系统报告 1,522 个文件齐全，安装内容逐项符合普通用户包。[稳定镜像安装记录](docs/verification/2026-12-04-stable.txt) · [在 11 月 22 日测试镜像中实际找到的入口](docs/verification/dopame-launcher.png)
+3. 看到“安装完成”后，回到 Dopame 登录桌面，依照上面第 2、3 步打开应用。这条路径由宿主机通过 acdev 开发通道安装系统包，位置为 `/usr/share/acde/packages/twenty`。两种格式任选其一，升级时沿用原来的安装方式。测试中同时安装两种格式后，已有桌面会话继续启动系统目录里的版本。在 12 月 3 日镜像上复跑脚本的选包处理后，系统报告 1,522 个文件齐全，安装内容逐项符合普通用户包。[稳定镜像安装记录](docs/verification/2026-12-04-stable.txt) · [在 11 月 22 日测试镜像中实际找到的入口](docs/verification/dopame-launcher.png)
 
 比赛 CI 发布可移植归档和系统包，两者来自同一次构建。制作系统包时会用普通账号在临时目录安装、重装可移植归档，逐项对照两种安装的 `package.json`、`web/`、`backend/`，并检查数据库程序的可执行权限。CI 另将系统包与经过审计的 `.acde/` 比对。[制包和安装核对](scripts/package-dopame.sh) · [CI 工作流](.github/workflows/check.yml)
 
@@ -44,9 +44,9 @@ Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。�
 
 ### 已知限制
 
-工作区的默认 Twenty Logo 已随包分发，离线使用时从应用自身加载。系统启动器显示团队图标，CRM 内显示 Twenty 的品牌图案。上游随新工作区创建的示例联系人使用外部头像，断网时这些照片无法加载。
+工作区的默认 Twenty Logo 已随包分发，离线使用时从应用自身加载。系统启动器显示团队图标，CRM 内显示 Twenty 的品牌图案。公司列表和命令菜单直接用公司名称的首字符与固定配色作标识，打开客户资料无需向外部图标服务发送客户域名。上游示例联系人的照片仍来自外部地址，断网时显示联系人占位头像。
 
-首次启动会展开约 582 MiB 运行文件并迁移数据库。在 2 核、4 GiB 的测试虚拟机上，桌面为整个应用设置了 1 GiB 内存上限，公司列表可能加载较慢。首条公司记录出现后即可点 **Add** 新建客户。[稳定镜像的启动计时与低内存测试记录](docs/verification/2026-12-04-stable.txt)
+首次安装或升级后，应用会在本机展开约 582 MiB 运行文件并迁移数据库。同一份包再次打开时可复用展开结果和已完成的迁移。公司列表出现后，点 **Add** 即可新建客户。[稳定镜像的首次启动与重开记录](docs/verification/2026-12-04-performance.txt)
 
 ## 原项目
 
@@ -62,7 +62,8 @@ Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。�
 - GraphQL 请求适配使 Yoga 能在 Bun 上读取已解析的 JSON 请求。元数据缓存读取响应副本，使原始响应仍可交给页面。工作区创建和自定义字段都会走这条请求路径。[请求处理补丁](patches/runtime/05-graphql-bun-request.patch) · [元数据缓存补丁](patches/06-metadata-response-cache.patch)
 - 应用重启后，在登录还未完成时打开商机列表地址，原版登录预览中的排序栏可能让整页显示错误。迁移包给预览表格传入它自己的列表标识，同样的访问会正常回到欢迎页，登录后可以继续打开商机。[登录预览修复](scripts/apply-signin-scope.mjs)
 - acdev 把上游 server 和 worker 的启动逻辑编入同一个 `backend/server.js`。管理进程使用该文件启动 `migrate`、`server` 和 `worker` 三个模式。ORM 实体、迁移和运行依赖通过 `backend.files` 分发。原版前端的模块、样式及 Inter 字体作为本地资源放在 `web/`，由 Dopame 渲染器加载。
-- 首次启动校验并展开应用资源，生成本机的登录密钥，初始化数据库，依次运行上游 metadata、core 迁移。后续启动复用资源和业务数据。
+- 首次启动校验并展开应用资源，生成本机登录密钥，执行 metadata 和 core 迁移。PostgreSQL 记录已完成迁移的后端文件和运行归档校验值。同一份包重开直接启动服务。首次安装、这两个文件有变化或上次迁移中断时会执行迁移。[迁移实现](src/database.mjs) · [并发启动与失败重试用例](test/services.test.mjs)
+- Google 邮件、日历和联系人别名接口，以及上游脚本使用的 TypeScript 编译器，在首次调用时载入。单独测量 Linux 上的后端模块初始化，server 和 worker 的内存占用合计减少约 102 MiB。邮箱、日历客户端、别名处理和脚本编译均从实包独立验过。[实包用例](e2e/verify-optional-drivers.mjs)
 
 销售扩展通过 Twenty 自带的已登录 GraphQL 接口读写，查询按当前工作区选取本地数据。续约任务和公司关联在同一个 PostgreSQL 事务内写入。两个窗口同时编辑时，较旧的保存会提示刷新后再试。[工作区接入补丁](patches/07-sales-workbench.patch) · [前端接入](scripts/apply-sales-workbench.mjs)
 
@@ -116,6 +117,7 @@ Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。�
 | 环境与对象 | 运行和复核结果 |
 | --- | --- |
 | **12 月 3 日稳定镜像 · 比赛主分支 `2437abe` 的发布包** | 从比赛 CI 下载归档并核对 SHA-256。普通账号在空安装目录、无网络路由时安装成功。已安装的应用在可见 Dopame 窗口完成五项核心操作，用时 4 分 27 秒。原桌面账号再次打开后仍有 6 家公司，数据库中的测试客户恰好一条。[主分支构建及两个标准包](https://github.com/0x00-Migration/app-twenty-fangjixin/actions/runs/47318284234) · [原账号的公司列表与创建人截图](docs/verification/dopame-1203-reopened-companies.png) |
+| **12 月 3 日稳定镜像 · 重开已有工作区** | 2 核、4 GiB 虚拟机，桌面为应用设定 1 GiB 内存上限。从同一桌面搜索入口打开后读到原客户和创建人。显示记录时，旧版两轮 server 与 worker 分别合计 634、627 MiB，优化版为 **521 MiB**（按比例分摊共享内存）。应用进程组合计从 955、945 MiB 降至 **876 MiB**。[逐轮启动时间、内存与 SQL](docs/verification/2026-12-04-performance.txt) |
 | **12 月 3 日稳定镜像 · 设备端离线用户安装** | 初始系统和账号均未装 Twenty。首次对照使用比赛 `main` 合并四项扩展后构建的同一份应用归档，以 UID 1000 在终端运行用户安装器。清单、前端和后端逐项符合那次 CI 的系统包。阻断该账号对外新建连接后重复安装成功。[设备记录和两版产物摘要](docs/verification/2026-12-04-stable.txt) |
 | **同一稳定镜像 · 从系统启动器打开、重装、再打开** | 用真实测试工作区重建旧版数据目录，安装修复版后，旧登录密钥与原数据库均保留。在原工作区 `Stable Harbor` 新建公司 `Stable Harbor 1203`。关闭窗口，确认 PostgreSQL 退出，普通账号再次离线安装，从桌面搜索 Twenty 重新打开。原公司和创建人 `Stable Tester` 均可见。这两个桌面进程组的内存终止计数都为 0。[重装前](docs/verification/dopame-1203-company-before.png) · [重装后](docs/verification/dopame-1203-company-after.png) |
 | **同一稳定镜像 · 比赛仓库 CI 下载的标准发布包** | 普通账号（UID 1000）从「下载」中的单个 `.tar.gz` 按本页命令在自己的默认目录安装、重装。再从系统启动器打开，`Stable Harbor 1203` 和创建人 `Stable Tester` 仍在。另一格式的系统包安装后，清单、前后端与用户包逐项相同，1,522 个文件齐全。[这次发布包重开后的窗口](docs/verification/dopame-1203-published-company.png) · [构建、哈希与设备记录](docs/verification/2026-12-04-stable.txt) |
@@ -127,7 +129,7 @@ Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。�
 | 同一镜像 · 已安装的系统包 · Dopame 原生窗口 | 临时测试目录中的官方 1.2.3 驱动直接打开 `/usr/share/acde/packages/twenty`，在设备实际窗口中完成五项核心操作。返回看板后，Meeting 卡片仍关联 Rancher Harbor 和 Harbor Contact。重开公司详情可见 Gold verified。[设备上的看板、公司和联系人](docs/verification/dopame-1122-board.png) |
 | 同一镜像 · 已安装的系统包 · 断网 Chromium | 使用临时测试工具操作系统包中的 Twenty，在 Harbor Workspace 完成两轮业务操作，两次关闭并重启全部应用服务和浏览器。第二次登录后，原工作区的两家公司、两位联系人、Meeting 阶段、两个自定义字段值以及四条 CSV 记录逐项通过。在另注册的工作区中按名称查不到第一轮的公司。[镜像内第二次重启后的看板](docs/verification/two-rounds-board.png) |
 | 同一镜像 · 三项新增销售功能 | 预测随看板拖动从 35000 CNY 更新为 65000 CNY，美元项为 325 USD。又一次完整重启后，概率、续约任务和两条决策关系都能读回。完成本期续约后原任务为 Done，客户移出本期清单。[对应测试输出](docs/verification/2026-12-04.txt) |
-| Rancher Desktop · Linux x86_64 构建 | 官方 `acdev check --platform linux`、`acdev build` 和 14 项服务与业务规则测试通过。审计检查了 Twenty 归档的 60,955 项、同一打包入口的启动模式、随包服务及许可证。系统包解压后的应用文件与构建目录逐项一致。 |
+| Rancher Desktop · Linux x86_64 构建 | 官方 `acdev check --platform linux`、`acdev build` 和 17 项服务与业务规则测试通过。审计检查了 Twenty 归档的 60,955 项、同一打包入口的启动模式、随包服务及许可证。迁移测试使用随包 PostgreSQL，覆盖并发启动、升级失败、重试和回退。[构建和回归记录](docs/verification/2026-12-04-performance.txt) |
 | Rancher Desktop · Ubuntu x86_64 · 断网 Dopame 原生窗口 | 官方 `acdev test` 实际打开应用，从新账号完成五项操作。窗口内拖动商机、用文件选择器导入 CSV，再次打开看板和公司详情，仍显示 Meeting 及 Gold verified。用例通过。[原生窗口用例](e2e/workspace.e2e.ts) |
 | Rancher Desktop · 断网 Chromium · 系统包 | 在同一工作区完成上表两轮业务操作，每轮重启浏览器、server、worker、PostgreSQL 和 Redis 后重新登录。第二次重启仍看到两张 Meeting 卡片、两位关联联系人、两项自定义字段的原值，以及四条各出现一次的导入记录。独立注册的第二个工作区查不到第一家公司的记录。[两轮界面验收](e2e/crm-browser.mjs) |
 | 同一系统包 · 独立回归 | CSV 的必填数值从 `101 / 空白 / 0` 补成 `101 / 102 / 0` 后才写入。公司创建事件由 worker 写入正确的活动时间线。交接清单显示负责人及未结商机，21 个联系人和 21 个未结商机翻页后都能找到。[独立用例](e2e/crm-browser.mjs) |
