@@ -11,6 +11,41 @@ const exec = promisify(execFile)
 const source = new URL('../src/services.mjs', import.meta.url)
 const native = process.env.TWENTY_NATIVE_DIR || new URL('../runtime/native/', import.meta.url).pathname
 
+test('a workspace runs each new schema revision once and retries an interrupted migration', async () => {
+  const { startServices } = await import(source)
+  const { migrateIfNeeded } = await import('../src/database.mjs')
+  const { Client } = await import('pg')
+  const root = await mkdtemp(join(tmpdir(), 'tw-mig-'))
+  let services
+  let db
+  try {
+    const sockets = join(root, 'sock')
+    await mkdir(sockets, { mode: 0o700 })
+    services = await startServices({ native, data: join(root, 'data'), sockets })
+    db = new Client({ connectionString: services.databaseUrl })
+    await db.connect()
+    await db.query('CREATE TABLE saved_customer (name text)')
+    await db.query("INSERT INTO saved_customer VALUES ('Harbor')")
+    const first = 'a'.repeat(64)
+    const upgrade = 'b'.repeat(64)
+    let runs = 0
+    const migrate = () => { runs++; return db.query('SELECT pg_sleep(0.1)') }
+    const check = (revision, action = migrate) => migrateIfNeeded(services.databaseUrl, revision, action)
+    assert.deepEqual((await Promise.all([check(first), check(first)])).sort(), [false, true])
+    assert.equal(await check(first), false)
+    await assert.rejects(check(upgrade, () => { throw Error('migration interrupted') }), /migration interrupted/)
+    assert.equal(await check(first), true, 'a rollback rechecks a partially applied upgrade')
+    assert.equal(await check(upgrade), true)
+    assert.equal(await check(upgrade), false)
+    assert.equal(runs, 3)
+    assert.deepEqual((await db.query('SELECT name FROM saved_customer')).rows, [{ name: 'Harbor' }])
+  } finally {
+    await db?.end()
+    await services?.stop()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('the bundled database and queue use private sockets and retain data across application restarts', async () => {
   assert.ok(existsSync(source), 'The application needs its service launcher')
   const { startServices } = await import(source)

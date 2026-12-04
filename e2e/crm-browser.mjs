@@ -136,7 +136,8 @@ async function verifyRound(fresh, { company, person, opportunity, field, value, 
   await savedCard.getByText(person, { exact: true }).waitFor()
 }
 
-test('five CRM flows run twice on the same workspace and survive two full restarts', () => withWorkspace(async ({ page, restartAndLogin, createAnotherWorkspace }) => {
+test('five CRM flows run twice on the same workspace and survive two full restarts', t => withWorkspace(async ({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers }) => {
+  await t.test('optional SDKs load on demand and their packaged drivers still work', verifyOptionalDrivers)
   const workspaceName = page.getByText('Harbor Workspace', { exact: true })
   await workspaceName.waitFor()
   const logo = await workspaceName.evaluate(async element => {
