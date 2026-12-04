@@ -37,6 +37,7 @@ test('the bundled database and queue use private sockets and retain data across 
   try {
     await connect()
     assert.equal((await db.query('SHOW listen_addresses')).rows[0].listen_addresses, '')
+    assert.equal((await db.query('SHOW shared_buffers')).rows[0].shared_buffers, '32MB')
     assert.equal(await redis('CONFIG', 'GET', 'port'), 'port\n0')
     await db.query('CREATE EXTENSION pg_graphql')
     const graphql = await db.query('SELECT graphql.resolve($1) AS result', ['{ __typename }'])

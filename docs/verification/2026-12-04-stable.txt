@@ -1,0 +1,92 @@
+2026-12-04 · 官方 12 月 3 日稳定镜像 · x86_64
+
+镜像 dopameos-20261203T125313Z-x86_64.iso
+官方 SHA-256 7273e08ad61ba97a13ecc64207938811a5db72be73e026a2fe38c249ac119fdd
+从校验过的 ISO 在全新虚拟磁盘上安装。设备为 2 vCPU、4 GiB 内存，根分区 /dev/vda2，acfs。
+设备内置 acdes 0.2.1-1、acdev 1.2.3-1、bun 1.4.4-1。初始系统包和用户包中均查无 Twenty。
+测试驱动、补充的 Chromium 及其库置于 /var/tmp/twenty-validation；用户安装器使用镜像自带工具。
+
+比赛仓库四项扩展合并提交 6e03a93beff53c109ae756beb3513cdc27258440
+Check and build https://github.com/0x00-Migration/app-twenty-fangjixin/actions/runs/47282952335
+从该次主分支 CI 下载并核对 GitHub 公布的 SHA-256
+c20203fbf418c1eb92495d565a20448e06dc624ef626205edac8c272210d66f9  twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst
+445661e3c99184d8f15b13058e39c44c736573667eb65778ec2eece60dc9e806  twenty-dopame-v0.31.3-linux-x64.tar.gz
+
+设备端普通账号安装
+“文件”打开系统包得到“这台电脑上没有能打开 application/x-zstd-compressed-tar 文件的程序。”
+把同次构建的可移植归档封装成用户安装器，以普通下载文件的 0644 权限置于当前用户的“下载”。
+在系统自带终端运行 README 的一行 sh。当前账号 UID 1000，系统包目录里仍没有 Twenty。
+将用户包的 package.json、web、backend 与解开的 CI 系统包用 diff -qr --no-dereference 逐项比对，均相同。
+在测试 VM 阻断桌面账号新建对外连接后，再次运行同一安装器成功。
+1000
+Twenty 已安装。请在启动器搜索 Twenty。若尚未出现，请注销桌面并重新登录。
+dopame 700 /home/dopame/.local/share/acde/packages/twenty
+dopame 755 /home/dopame/.local/share/acde/packages/twenty/backend/runtime/native/postgres/bin/initdb
+
+使用合并后的主分支系统包，设备内单独的 Chromium 测试驱动
+同一工作区跑五项核心流程两轮，每轮后关闭浏览器及全部四个服务，重新登录后逐条读回，通过（617 秒）。
+CSV 必填数值空白的拦截、补值以及显式 0，通过（235 秒）。worker 创建公司时间线事件，通过（230 秒）。
+与桌面复核并行时，交接清单和续约清单的按钮曾超过独立用例的 20 秒点击等待。交接清单单独重跑通过（305 秒）。
+
+系统启动器中的 Twenty 单独受 1 GiB 内存上限约束。原包把约 582 MiB 运行文件展开到内存盘。
+原包启动期间 cgroup 的 oom_kill 计数达到 2。随后修正本应用的持久存储路径，并把 PostgreSQL shared_buffers 调为 32 MB。
+server 和 worker 继续以两个进程运行同一个 backend/server.js，两个 Bun 子进程均使用 --smol。
+
+设备修复版构建
+应用源码 04a8917，安装器源码 1631959。应用资源来自上述主分支归档，修复后的后端入口由 acdev 1.2.3 重新编译。
+acdev check --platform linux 与 acdev build 通过。审计检查了 60,955 项、服务、双模式入口、许可证以及归档哈希。
+本地修复版产物 SHA-256（不同构建以各自发布的哈希为准）
+8366c643f98a4e77e6d04758c5490a0360a53e0e41cc3b51425388a1ff4b1fbe  twenty-dopame-v0.31.3-linux-x64.tar.gz
+d7c61fa95a69798617be46f4e452dbb56525caa8d1448bfd98f942c627f7798f  twenty-dopame-install-x86_64.sh
+Rancher Desktop 的 Linux 非 root 账号断网运行 16 项回归，全数通过。包括真实 PostgreSQL 重启、旧库升级、活跃的数据库、并发重装与归档校验失败。
+
+从旧目录布局升级的复验
+用启动器中的 Twenty 注册测试账号和 Stable Harbor 工作区。关闭窗口后，PostgreSQL 日志确认正常关库。
+在同一测试设备备份完整数据库，使用这份工作区重建旧版目录布局，再由普通桌面账号断网安装上述修复版。
+升级前旧路径的 postgres/PG_VERSION 为设备号与 inode 65026:533844。升级后新、旧两个路径都仍为 65026:533844。
+旧目录成为 ../storage/app-twenty/backend 的相对链接。对照升级前的独立备份，原登录密钥逐字节相同。
+从桌面重新打开后仍进入原账号的 Stable Harbor 工作区，继续完成成员资料。内核给 Twenty 的 memory.max 保持 1073741824 字节。
+16:01:01 选用持久磁盘。16:01:16 迁移完成。16:02:12 worker 就绪。16:02:14 server 就绪。
+在设备自带的桌面窗口完成成员资料，跳过同步，在 Stable Harbor 中新建公司 Stable Harbor 1203，列表从 5 行变为 6 行。
+这个桌面进程组 memory.peak 为 1011060736 字节，memory.events 中 max、oom 和 oom_kill 均为 0。
+点窗口的关闭按钮。确认 postgres/postmaster.pid 消失后，UID 1000 在断网状态再装同一份 .sh，PG_VERSION 的 inode 仍为 65026:533844。
+点桌面搜索、输入 Twenty、点「应用」中的 Twenty。16:08:01 使用原磁盘，16:08:43 worker 就绪，16:08:46 server 就绪。
+窗口再次显示 Stable Harbor、6 条公司。第一行是 Stable Harbor 1203，创建人为 Stable Tester。
+再次打开的进程组 memory.peak 为 1003012096 字节，max、oom 和 oom_kill 均为 0。两次都触发过 memory.high 的内存回收。
+
+标准发布包和自己的桌面账号
+将同一份经过 acdev 1.2.3 审计的应用放入标准可移植归档，包内含 install-user.sh。Linux 制包时再从该归档生成 .pkg.tar.zst。
+本机可移植归档 SHA-256 21e148934a93fbb7ae773ca37ef43f9b81d0cd9bc51031f525ce2a0a373f3188
+同一归档生成的可选本机自解包文件 SHA-256 572f3c90b44b6177c5e3027d0bf41d6c3f21064ecca86c0b53d5672fb9cb4a16
+将可移植归档放进设备普通账号的“下载”。按 README 的单行命令在独立 XDG_DATA_HOME 安装、再装。
+输出 UID 1000、两次“Twenty 已安装”。两份安装的 package.json、web、backend 逐项相同，initdb 可执行。
+用新的安装器独立构造一个旧版 PostgreSQL 16 实例，保留一个已被无关进程复用的 postmaster.pid。
+安装后用随包 pg_ctl 实际启动迁移后的数据库，返回 server is running，再正常关闭。Linux 的 16 项回归也全部通过。
+
+稳定镜像内已安装用户包，独立 Chromium 中的销售扩展
+加权预测区分币种、随看板阶段变化，通过。每个续约期只建一次任务，通过。
+决策图谱限制联系人公司、保存审批关系，通过。整套应用重启后，概率、续约任务、决策关系的读回和下一期推进，通过。
+sales workbench uses the same workspace after restart，通过（466 秒）。Node 汇总 5 项通过，0 项失败，含外层用例。
+
+比赛仓库从安装修复代码重新构建的发布文件
+提交 db158d0d4292e5f68498eb7497794cad7d005b20，Check and build https://github.com/0x00-Migration/app-twenty-fangjixin/actions/runs/47298000520
+该次构建使用 acdev 1.2.3。服务测试 16/16，包审计 60,955 项，系统包、普通用户初装和重装内容逐项一致。
+CI 的 Chromium 报告 9/9（计入子用例），官方原生窗口报告 1/1。acdev check 和 acdev build 均通过。
+从该次 Actions 下载两个原始文件，分别核对其文件内容与 GitHub 公布的 SHA-256。
+26a2281bf290882af61953acda2763458612a90e59d855e37b92f8503f10f6d4  twenty-dopame-v0.31.3-linux-x64.tar.gz
+51a495d058e46cb22119255352242781b9902c86390189bd353e17ac61e50418  twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst
+
+修复后的普通用户安装包，稳定镜像内的独立 Chromium
+five CRM flows run twice on the same workspace and survive two full restarts，通过（1,643 秒）。
+两轮均在 Harbor Workspace。第二次重启后的两张 Meeting 卡片是 Seaward Fleet 和 Harbor Renewal。前者关联 Seaward Shipping 和 Seaward Buyer，后者关联 Rancher Harbor 和 Harbor Contact。
+独立回归验证了三种情况，必填数值修正及合法零值（236 秒）、后台任务写入对应公司时间线（181 秒）、客户负责人交接清单（166 秒）。
+这批 Chromium 测试报告 4/4，失败 0、跳过 0，总耗时 2,229 秒。
+
+比赛仓库以上 CI 实物在 12 月 3 日设备的默认账号复装
+核对 GitHub 的 SHA-256 后，把下载的 .tar.gz 放入 UID 1000 的“下载”。用 README 命令在默认用户目录连续重装，均输出“Twenty 已安装”。旧、新数据路径仍指向原 inode 65026:533844。
+Mac 安装脚本的选包处理函数使用同次 CI 的 .pkg.tar.zst，经过 acdev 1.2.3 的开发虚拟机通道安装。设备回读 twenty-dopame 0.31.3-2，pacman -Qk 报告 1,522 个文件、缺失 0。按 package.json、web、backend 逐项比较系统包和普通用户包，全部相同。该次复验覆盖选包后的安装处理。
+从稳定桌面右上角搜索 Twenty，点击应用。17:09:23 使用原持久存储，17:11:09 数据迁移完成，17:12:36 worker 就绪，17:12:41 server 就绪。重新构建的 CI 归档在第一次打开时需重新展开运行文件，本次从选定存储到 server 就绪耗时 198 秒。
+系统桌面显示 All - Companies。单独截取的应用窗口列出原工作区 Stable Harbor、6 家公司，首行 Stable Harbor 1203 的创建人仍为 Stable Tester。
+该发布包桌面进程组 memory.max 为 1,073,741,824 字节，memory.peak 为 992,882,688 字节。memory.events 的 high 为 10,368，max、oom 和 oom_kill 都为 0。
+
+隔离的可见 acdev 测试窗口在本镜像上的两次复核。首次在 Add 后等待 Name 输入超时，第二次在初始列表中等待 Airbnb 行超时。第二次的语义快照显示 All · 5、Name 列头和五个复选框，行文本未呈现。上面的系统启动器截图可以读到 Airbnb 和其余五家公司的名称。
