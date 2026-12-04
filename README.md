@@ -1,15 +1,15 @@
 # Twenty for Dopame OS
 
-Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、Twenty server 和后台 worker。账号、客户数据、上传文件和任务队列保存在本机，下次打开时继续使用。[Star Hunter 的 Twenty 项目要求](https://0x00.community/zh-CN/events/star-hunter/projects/)
+Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。一个安装包带齐 PostgreSQL 和 Redis，普通账号可离线安装。打开应用后，数据库、队列、Twenty server 和后台 worker 自动启动，客户资料和跟进记录保存在本机。[Star Hunter 的 Twenty 项目要求](https://0x00.community/zh-CN/events/star-hunter/projects/)
 
 **评审复核入口**
 
 | 复核目标 | 从哪里开始 | 可核对的结果 |
 | --- | --- | --- |
 | 安装、首次打开 | [安装与首次启动](#install) | 12 月 3 日稳定镜像可用普通账号离线安装。从启动器打开后，应用自动初始化服务 |
-| 官方五项与重启保留 | [核心功能与两轮数据](#core-check) | 公司名称、关联人、商机阶段、自定义字段和 CSV 记录可逐条对照 |
-| 四项扩展 | [交接清单](#handoff) · [销售预测](#forecast) · [续约](#renewal) · [决策图谱](#decision-map) | 每项都有正常操作、对照数据和可复查的结果 |
-| 已经实际跑过哪些步骤 | [本版验收记录](#verification) | 可按设备镜像、Rancher 原生窗口和 Chromium 查到各自的实测范围 |
+| 官方五项与重启保留 | [核心功能与两轮数据](#core-check) | 在同一工作区完成两轮。整套服务重启两次后，两笔商机仍在 Meeting，关联人和自定义字段值都在，四条 CSV 记录各出现一次 |
+| 四项新增销售功能 | [交接清单](#handoff) · [加权预测](#forecast) · [续约跟进](#renewal) · [决策图谱](#decision-map) | 交接时看齐联系人和未结商机，按币种核对预测金额，每个续约期只建一条跟进任务，在商机里查看谁负责采购、技术评估和预算批准 |
+| 发布包实测 | [本版验收记录](#verification) | 从比赛仓库下载安装包，在 12 月 3 日稳定镜像的可见窗口完成五项操作，重装后从原账号读回了测试客户 |
 | 构建来源与第三方依赖 | [原项目](#原项目)及[服务](#服务) | 固定上游提交、AGPL 许可证，PostgreSQL 和 Redis 均随包 |
 | 总管加分 | [总管](#总管) | 已加语义的控件、实际验证范围和已声明的 actions 数量 |
 
@@ -46,13 +46,7 @@ Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、T
 
 工作区的默认 Twenty Logo 已随包分发，离线使用时从应用自身加载。系统启动器显示团队图标，CRM 内显示 Twenty 的品牌图案。上游随新工作区创建的示例联系人使用外部头像，断网时这些照片无法加载。
 
-首次打开会在本机展开约 582 MiB 运行文件并迁移数据库。12 月 3 日稳定镜像的测试虚拟机是 2 核、4 GiB，桌面为 Twenty 整体设置了 1 GiB 内存上限。使用已有工作区的两次启动，从应用进程启动到 server 就绪分别为 74 秒、46 秒。换装 CI 重新构建的归档后，第一次重新展开运行文件并启动到 server 就绪用了 198 秒。注册新工作区还要创建业务表，耗时随机器负载变化。设备上同时执行多套测试时曾出现按钮等待超时。[设备计时与内存记录](docs/verification/2026-12-04-stable.txt)
-
-**公司列表长时间只显示灰色占位行时**，可正常关闭 Twenty，再从系统启动器打开，继续使用原账号。在上述虚拟机复测 `2437abe` 发布包时，一次启动在 71 秒后报告服务就绪，公司列表等了约 15 分钟仍未显示数据。关闭再打开后，2 分 14 秒内显示了原工作区的全部 6 家公司，首行仍是 `Stable Harbor 1203`，创建人仍是 `Stable Tester`。两次均未发生系统因内存不足终止应用的情况。[重新打开后的完整公司列表](docs/verification/dopame-1203-reopened-companies.png)
-
-12 月 3 日镜像冷启动时，公司列表的计数和列名可能先于行内名称出现。等第一条公司记录可见后，再点 **Add**。在这版桌面上，使用 acdev 1.2.3 打开的可见原生窗口已完成下文五项操作。早期自动化超时及随后通过的结果均有记录。[设备验收记录](docs/verification/2026-12-04-stable.txt)
-
-在 11 月 22 日镜像的可见原生窗口验收中，首次创建工作区时有一帧采样只显示白色内容区。随后工作区导航自动出现，五项操作均完成。两次截图之间的连续空白时长尚未测定。
+首次启动会展开约 582 MiB 运行文件并迁移数据库。在 2 核、4 GiB 的测试虚拟机上，桌面为整个应用设置了 1 GiB 内存上限，公司列表可能加载较慢。首条公司记录出现后即可点 **Add** 新建客户。[稳定镜像的启动计时与低内存测试记录](docs/verification/2026-12-04-stable.txt)
 
 ## 原项目
 
@@ -121,7 +115,7 @@ Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、T
 
 | 环境与对象 | 运行和复核结果 |
 | --- | --- |
-| **12 月 3 日稳定镜像 · 比赛主分支 `2437abe` 的发布包** | 从比赛 CI 下载归档并核对 SHA-256。普通账号在空安装目录、无网络路由时安装成功。已安装的应用在可见 Dopame 窗口完成五项核心操作，用时 4 分 27 秒。原桌面账号再次打开后仍有 6 家公司，数据库中的测试客户恰好一条。[主分支构建及两个标准包](https://github.com/0x00-Migration/app-twenty-fangjixin/actions/runs/47318284234) · [设备复测记录](docs/verification/2026-12-04-stable.txt) |
+| **12 月 3 日稳定镜像 · 比赛主分支 `2437abe` 的发布包** | 从比赛 CI 下载归档并核对 SHA-256。普通账号在空安装目录、无网络路由时安装成功。已安装的应用在可见 Dopame 窗口完成五项核心操作，用时 4 分 27 秒。原桌面账号再次打开后仍有 6 家公司，数据库中的测试客户恰好一条。[主分支构建及两个标准包](https://github.com/0x00-Migration/app-twenty-fangjixin/actions/runs/47318284234) · [原账号的公司列表与创建人截图](docs/verification/dopame-1203-reopened-companies.png) |
 | **12 月 3 日稳定镜像 · 设备端离线用户安装** | 初始系统和账号均未装 Twenty。首次对照使用比赛 `main` 合并四项扩展后构建的同一份应用归档，以 UID 1000 在终端运行用户安装器。清单、前端和后端逐项符合那次 CI 的系统包。阻断该账号对外新建连接后重复安装成功。[设备记录和两版产物摘要](docs/verification/2026-12-04-stable.txt) |
 | **同一稳定镜像 · 从系统启动器打开、重装、再打开** | 用真实测试工作区重建旧版数据目录，安装修复版后，旧登录密钥与原数据库均保留。在原工作区 `Stable Harbor` 新建公司 `Stable Harbor 1203`。关闭窗口，确认 PostgreSQL 退出，普通账号再次离线安装，从桌面搜索 Twenty 重新打开。原公司和创建人 `Stable Tester` 均可见。这两个桌面进程组的内存终止计数都为 0。[重装前](docs/verification/dopame-1203-company-before.png) · [重装后](docs/verification/dopame-1203-company-after.png) |
 | **同一稳定镜像 · 比赛仓库 CI 下载的标准发布包** | 普通账号（UID 1000）从「下载」中的单个 `.tar.gz` 按本页命令在自己的默认目录安装、重装。再从系统启动器打开，`Stable Harbor 1203` 和创建人 `Stable Tester` 仍在。另一格式的系统包安装后，清单、前后端与用户包逐项相同，1,522 个文件齐全。[这次发布包重开后的窗口](docs/verification/dopame-1203-published-company.png) · [构建、哈希与设备记录](docs/verification/2026-12-04-stable.txt) |

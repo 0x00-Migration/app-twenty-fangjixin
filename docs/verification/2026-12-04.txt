@@ -62,6 +62,7 @@ twenty-dopame: 1522 全部文件，0 缺失文件
 window 1	twenty	"Sign in or Create an account"	pid 1838	800x632+240+58	desk 0	normal,focused
 
 同一台设备的已安装包 · 官方 1.2.3 原生可见窗口，使用设备提供的显示尺寸
+11 月 22 日临时镜像上，首次创建工作区时有一帧截图只显示白色内容区。随后工作区导航自动出现，五项操作均完成。两帧之间的持续时间未测量。
 (pass) registers a workspace and manages CRM records in the Dopame window [219460.09ms]
  1 pass
  0 fail
