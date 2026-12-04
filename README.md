@@ -65,6 +65,10 @@ Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。�
 - 首次启动校验并展开应用资源，生成本机登录密钥，执行 metadata 和 core 迁移。PostgreSQL 记录已完成迁移的后端文件和运行归档校验值。同一份包重开直接启动服务。首次安装、这两个文件有变化或上次迁移中断时会执行迁移。[迁移实现](src/database.mjs) · [并发启动与失败重试用例](test/services.test.mjs)
 - Google 邮件、日历和联系人别名接口，以及上游脚本使用的 TypeScript 编译器，在首次调用时载入。单独测量 Linux 上的后端模块初始化，server 和 worker 的内存占用合计减少约 102 MiB。邮箱、日历客户端、别名处理和脚本编译均从实包独立验过。[实包用例](e2e/verify-optional-drivers.mjs)
 
+切换公司和联系人列表时，表头共用列宽操作，表格复用当前字段的筛选和排序定义。可拖宽公司列表的 **Name** 列，切到 **People** 再切回 **Companies**，确认列宽已保存，再用表头的 **＋** 创建一家公司。
+
+12 月 3 日稳定镜像实测，从点击侧栏到目标姓名可见，联系人和公司各测六次，中位数为 **1.03 秒和 1.11 秒**，基线为 0.99 秒和 1.00 秒。另一轮按列表内容核对，切回公司从 **4.76 秒降至 2.62 秒**，切到联系人为 3.58 秒和 3.79 秒。打开公司详情从 **3.21 秒降至 1.97 秒**，展开负责人交接清单从 **0.56 秒降至 0.34 秒**。[原生窗口逐次记录与计时口径](docs/verification/2026-12-05-navigation.txt) · [表格适配](scripts/apply-record-table.mjs) · [界面回归](e2e/crm-browser.mjs)
+
 销售扩展通过 Twenty 自带的已登录 GraphQL 接口读写，查询按当前工作区选取本地数据。续约任务和公司关联在同一个 PostgreSQL 事务内写入。两个窗口同时编辑时，较旧的保存会提示刷新后再试。[工作区接入补丁](patches/07-sales-workbench.patch) · [前端接入](scripts/apply-sales-workbench.mjs)
 
 ## 服务
@@ -257,6 +261,8 @@ node --test --test-name-pattern=CSV e2e/crm-browser.mjs
 node --test --test-name-pattern=worker e2e/crm-browser.mjs
 node --test --test-name-pattern='company handoff' e2e/crm-browser.mjs
 ```
+
+CI 在 Chromium 验收日志中输出已登录后的列表切换用时，本地可用 `TWENTY_MEASURE_SWITCHES=1 bun run test:crm` 复测。用例先创建并关联公司和联系人，预热一次，再在两张列表之间往返六次。每次从点击侧栏开始计时，等本轮创建的记录可见并经过两帧绘制，输出各次毫秒数。[计时用例](e2e/crm-browser.mjs)
 
 Chromium 验收默认给后端启动、登录页加载和新工作区初始化各 240 秒。Dopame 原生窗口验收默认等待登录页和新工作区各 360 秒，可见窗口沿用桌面的实际尺寸。资源受限的本地虚拟机可通过 `TWENTY_TEST_START_TIMEOUT_MS` 调整测试等待时间。11 月 22 日镜像的 `/tmp` 是内存盘，实测一份 Chromium 测试数据目录占约 628 MiB。运行验收工具时，可将 `TMPDIR` 指向普通用户可写的磁盘目录，让临时数据库和展开的运行文件落盘。
 
