@@ -16,6 +16,7 @@ test('boxed desktop uses its own persistent store and reopens the same database 
     const alternative = join(store, 'backend')
     await mkdir(join(base, 'apps'), { recursive: true })
     await symlink(memory, data)
+    await assert.rejects(desktopDataDirectory(data), /persistent/i)
     await mkdir(store, { recursive: true })
     assert.equal(await desktopDataDirectory(data), alternative)
     assert.equal(await desktopDataDirectory(memory), memory)
@@ -26,7 +27,7 @@ test('boxed desktop uses its own persistent store and reopens the same database 
     assert.equal(await desktopDataDirectory(data), alternative)
     await mkdir(join(data, 'postgres'))
     await writeFile(join(data, 'postgres/PG_VERSION'), '16\n')
-    assert.equal(await desktopDataDirectory(data), data)
+    await assert.rejects(desktopDataDirectory(data), /two.*database/i)
     await rm(alternative, { recursive: true })
     assert.equal(await desktopDataDirectory(data), data)
   } finally {

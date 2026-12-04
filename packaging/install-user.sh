@@ -10,7 +10,7 @@ target=$base/packages/twenty
 mkdir -p "$base/packages"
 exec 9>"$base/.twenty-install.lock"
 flock 9
-stage=$(mktemp -d "$base/.twenty-install.XXXXXX")
+stage=$(mktemp -d "$base/packages/.twenty-install.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
 
@@ -26,12 +26,8 @@ is_twenty() {
   [ -f "$1/backend/server.js" ] && [ -f "$1/web/env-config.js" ] &&
     bun -e 'const p = await Bun.file(process.argv[1]).json(); process.exit(p.acde?.apps?.some(a => a.id === "twenty" && a.backend?.entry === "/app/twenty/backend/server.js") ? 0 : 1)' "$1/package.json"
 }
-is_twenty "$stage/application" || fail '安装包中的 Twenty 应用清单或文件不完整。'
-if [ -e "$target" ] || [ -L "$target" ]; then
-  [ ! -L "$target" ] && is_twenty "$target" ||
-    fail '当前安装位置已有其他内容。请先检查原安装。'
-  # Exchange the two complete directories in one Linux filesystem operation.
-  # The old release moves into the private staging area; CRM data lives elsewhere.
+exchange_paths() {
+  # Linux renameat2 with AT_FDCWD and RENAME_EXCHANGE. Both names change together.
   bun -e '
     import { dlopen, FFIType } from "bun:ffi";
     const { i32, cstring, u32 } = FFIType;
@@ -39,8 +35,40 @@ if [ -e "$target" ] || [ -L "$target" ]; then
     const [source, target] = process.argv.slice(1).map(path => Buffer.from(path + "\0"));
     const result = libc.symbols.renameat2(-100, source, -100, target, 2);
     libc.close();
-    if (result !== 0) throw new Error("无法原子更新 Twenty，请检查安装目录所在的文件系统。");
-  ' "$stage/application" "$target"
+    if (result !== 0) throw new Error("无法交换目录。请检查两个位置是否在同一文件系统。");
+  ' "$1" "$2"
+}
+is_twenty "$stage/application" || fail '安装包中的 Twenty 应用清单或文件不完整。'
+if [ -e "$target" ] || [ -L "$target" ]; then
+  [ ! -L "$target" ] && is_twenty "$target" ||
+    fail '当前安装位置已有其他内容。请先检查原安装。'
+fi
+
+# The older desktop stored CRM records at the standard backend path. The new
+# desktop mounts only the app's private store. Keep both names for one database.
+legacy=$base/apps/twenty
+private=$base/storage/app-twenty/backend
+alias_path=../storage/app-twenty/backend
+if [ -f "$legacy/postgres/PG_VERSION" ] && ! [ "$legacy" -ef "$private" ]; then
+  [ ! -e "$legacy/postgres/postmaster.pid" ] || fail '请先关闭正在使用原数据库的 Twenty，等待 PostgreSQL 正常退出后再安装。'
+  [ ! -L "$legacy" ] || fail "原数据库使用自定义链接，请检查 $legacy。"
+  mkdir -p "${private%/*}"
+  if [ -L "$private" ]; then
+    [ "$(readlink -- "$private")" = "$alias_path" ] || fail "持久存储已有其他链接，请检查 $private。"
+  elif [ -e "$private" ]; then
+    fail "两处已有数据，请检查 $legacy 和 $private。安装已停止，两处均已保留。"
+  else
+    ln -sT -- "$alias_path" "$private"
+  fi
+  # If interrupted just before the exchange, the next install recognizes the
+  # pending link. If interrupted just after, both paths already name the same data.
+  if ! exchange_paths "$legacy" "$private"; then
+    rm -- "$private"
+    fail "旧数据库仍在 $legacy，未能移动到 $private。"
+  fi
+fi
+if [ -e "$target" ]; then
+  exchange_paths "$stage/application" "$target"
 else
   mv -T -- "$stage/application" "$target"
 fi

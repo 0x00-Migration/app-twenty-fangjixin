@@ -63,7 +63,7 @@ export async function startServices({ native, data, sockets, onExit }) {
     return shutdown
   }
   try {
-    start(join(native, 'postgres/bin/postgres'), ['-D', postgresData, '-c', 'listen_addresses=',
+    start(join(native, 'postgres/bin/postgres'), ['-D', postgresData, '-c', 'listen_addresses=', '-c', 'shared_buffers=32MB',
       '-c', 'unix_socket_directories=' + sockets, '-c', 'unix_socket_permissions=0700', '-p', '5432'], env)
     start(join(native, 'redis/redis-server'), ['--port', '0', '--unixsocket', redisSocket,
       '--unixsocketperm', '700', '--dir', redisData, '--appendonly', 'yes', '--save', '',

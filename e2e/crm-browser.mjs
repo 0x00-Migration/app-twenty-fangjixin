@@ -295,7 +295,7 @@ test('company handoff checklist shows the account owner, related contacts and on
   await page.goto(new URL('/objects/companies', page.url()).href)
   await recordRow(page, 'Handoff Harbor').getByText('Handoff Harbor', { exact: true }).click()
   const toggle = page.getByRole('button', named('Handoff checklist'))
-  await toggle.click({ timeout: 20000 })
+  await toggle.click()
   const checklist = page.getByRole('region', named('Handoff checklist'))
   await checklist.getByRole('heading', named('Handoff Harbor')).waitFor()
   await checklist.getByText('Harbor Tester', { exact: true }).waitFor()
@@ -361,7 +361,7 @@ test('sales workbench uses the same workspace after restart', async t => withWor
   const api = (query, variables) => graphql(page, '/graphql', query, variables)
   const go = path => page.goto(new URL(path, page.url()).href)
   const open = async title => {
-    await page.getByRole('button', named(title)).click({ timeout: 20000 })
+    await page.getByRole('button', named(title)).click()
     return page.getByRole('region', named(title))
   }
   const { account, other } = await api('mutation { account: createCompany(data:{name:"Orchid Marine"}){id} other: createCompany(data:{name:"Other Marine"}){id} }')

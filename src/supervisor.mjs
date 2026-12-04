@@ -102,7 +102,9 @@ export async function supervise({ runtime, entry, data, sockets, port }) {
   }
   function run(mode, cwd, env) {
     if (stopped) throw new Error('Twenty has stopped')
-    const child = spawn(process.execPath, [entry, mode], {
+    // Reserve room for the renderer and database within the desktop's 1 GiB limit.
+    const args = process.versions.bun ? ['--smol', entry, mode] : [entry, mode]
+    const child = spawn(process.execPath, args, {
       cwd, env, stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
     })
     children.add(child)
