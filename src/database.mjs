@@ -27,6 +27,15 @@ export async function migrate(requireFromServer) {
     await connectionSource.initialize()
     try {
       await connectionSource.runMigrations()
+      if (schema === 'core') await connectionSource.query(`
+        CREATE SCHEMA IF NOT EXISTS dopame_crm;
+        CREATE TABLE IF NOT EXISTS dopame_crm.state (
+          workspace_id uuid NOT NULL REFERENCES core.workspace(id) ON DELETE CASCADE,
+          kind text NOT NULL CHECK (kind IN ('forecast','renewal','map')),
+          record_id uuid NOT NULL, value jsonb NOT NULL, version integer NOT NULL DEFAULT 1,
+          PRIMARY KEY (workspace_id,kind,record_id)
+        )
+      `)
     } finally {
       await connectionSource.destroy()
     }

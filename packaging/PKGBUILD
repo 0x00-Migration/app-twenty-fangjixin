@@ -1,0 +1,20 @@
+pkgname=twenty-dopame
+pkgver=0.31.3
+pkgrel=2
+pkgdesc='Twenty CRM with local PostgreSQL and Redis for Dopame OS'
+arch=('x86_64')
+url='https://github.com/0x00-Migration/app-twenty-fangjixin'
+license=('AGPL-3.0-only')
+depends=('acdes' 'bun')
+# Preserve the binaries, symlinks and empty directories from the audited acdev output.
+options=('!strip' '!debug' '!purge' 'emptydirs' 'staticlibs')
+source=("twenty-dopame-v${pkgver}-linux-x64.tar.gz")
+sha256sums=("${TWENTY_ARCHIVE_SHA256:?Set by scripts/package-dopame.sh}")
+
+package() {
+  local target="$pkgdir/usr/share/acde/packages/twenty"
+  install -d "$target"
+  cp -a "$srcdir/package.json" "$srcdir/web" "$srcdir/backend" "$target/"
+  chown -hR root:root "$target"
+  chmod -R u+rwX,go+rX,go-w "$target"
+}

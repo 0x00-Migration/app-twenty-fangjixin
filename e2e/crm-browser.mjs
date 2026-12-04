@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { withWorkspace } from './packaged-workspace.mjs'
 
-const imported = ['Harbor Import North', 'Harbor Import South']
-const company = 'Rancher Harbor'
-const person = 'Harbor Contact'
-const opportunity = 'Harbor Renewal'
-
 const named = name => ({ name, exact: true })
 const recordRow = (page, record) => page.getByRole('row').filter({ hasText: record })
-const fieldValue = page => page.locator('div:has(> [id^="label-"][id$="-harborTier"])')
+const fieldValue = (page, field) => page.locator('div:has(> [id^="label-"][id$="-' + field + '"])')
+
+async function capture(page, filename) {
+  const directory = process.env.TWENTY_EVIDENCE_DIR
+  if (!directory) return
+  await mkdir(directory, { recursive: true })
+  await page.screenshot({ path: join(directory, filename + '.png'), animations: 'disabled' })
+}
 
 async function addNamed(page, name) {
   await page.getByRole('button', named('Add')).click()
@@ -30,7 +34,7 @@ async function relate(page, record, column, choice) {
   await row.getByText(choice, { exact: true }).waitFor()
 }
 
-async function moveCard(page) {
+async function moveCard(page, opportunity) {
   const card = page.locator('[data-rfd-draggable-id]').filter({ hasText: opportunity }).first()
   const target = page.locator('[data-rfd-droppable-id]').nth(2)
   await card.waitFor()
@@ -48,7 +52,15 @@ async function moveCard(page) {
   assert.match(await target.locator('..').innerText(), /Meeting/)
 }
 
-test('five CRM flows persist across a full restart', () => withWorkspace(async ({ page, restartAndLogin }) => {
+const rounds = [
+  { company:'Rancher Harbor', person:'Harbor Contact', opportunity:'Harbor Renewal',
+    csv:'companies.csv', label:'Harbor Tier', field:'harborTier', value:'Gold verified', imported:['Harbor Import North','Harbor Import South'] },
+  { company:'Seaward Shipping', person:'Seaward Buyer', opportunity:'Seaward Fleet',
+    csv:'seaward-companies.csv', label:'Review Segment', field:'reviewSegment', value:'Enterprise verified', imported:['Seaward Import East','Seaward Import West'] },
+]
+
+async function exerciseRound(page, round) {
+  const { company, person, opportunity, label, field, value, imported } = round
   const nav = name => page.getByRole('link', named(name)).click()
   const click = name => page.getByText(name, { exact: true }).click()
   const press = name => page.getByRole('button', named(name)).click()
@@ -57,39 +69,45 @@ test('five CRM flows persist across a full restart', () => withWorkspace(async (
   await nav('People')
   await press('Add')
   const names = page.getByRole('textbox')
-  await names.nth(0).fill('Harbor')
-  await names.nth(1).fill('Contact')
+  await names.nth(0).fill(person.split(' ')[0])
+  await names.nth(1).fill(person.split(' ')[1])
   await names.nth(1).press('Enter')
   await relate(page, person, 'Company', company)
   await nav('Opportunities')
+  // Twenty remembers the last view. Both rounds create their records in the native table.
+  await nav('All')
+  const emptyTable = page.getByText('Add your first Opportunity', { exact: true })
+  await emptyTable.or(page.getByRole('columnheader', named('Company'))).first().waitFor()
   await addNamed(page, opportunity)
   await relate(page, opportunity, 'Company', company)
   await relate(page, opportunity, 'Point of Contact', person)
   await nav('By Stage')
-  await moveCard(page)
+  await moveCard(page, opportunity)
   await nav('Settings')
   await click('Data model')
   await click('Companies')
   await press('Add Field')
-  await click('Text')
-  await page.getByPlaceholder('Employees').fill('Harbor Tier')
+  await page.waitForURL('**/settings/objects/companies/new-field/select')
+  await page.locator('a[href$="new-field/configure?fieldType=TEXT"]').getByText('Text', { exact: true }).click()
+  await page.getByPlaceholder('Employees').fill(label)
   await press('Save')
-  await page.getByRole('link', { name: /Harbor Tier.*Custom/ }).waitFor()
+  await page.getByRole('link', { name: new RegExp(label + '.*Custom') }).waitFor()
   await nav('Exit Settings')
   await page.getByRole('link', named('Opportunities')).waitFor()
   await nav('Companies')
   await click(company)
-  await fieldValue(page).getByText('Empty', { exact: true }).click()
+  await fieldValue(page, field).getByText('Empty', { exact: true }).click()
   const editor = page.getByRole('textbox').last()
-  await editor.fill('Gold verified')
+  await editor.fill(value)
   await editor.press('Enter')
-  await fieldValue(page).getByText('Gold verified', { exact: true }).waitFor()
+  await fieldValue(page, field).getByText(value, { exact: true }).waitFor()
   await nav('Companies')
   await recordRow(page, company).waitFor()
   const before = await page.locator('tbody tr').count()
   await click('Options')
   await click('Import')
-  await page.locator('input[type=file]').setInputFiles(fileURLToPath(new URL('./fixtures/companies.csv', import.meta.url)))
+  const fixture = fileURLToPath(new URL('./fixtures/' + round.csv, import.meta.url))
+  await page.locator('input[type=file]').setInputFiles(fixture)
   await click('Select column...')
   await page.getByPlaceholder('Search', { exact: true }).fill('Name')
   await page.getByText('Name', { exact: true }).last().click()
@@ -98,8 +116,9 @@ test('five CRM flows persist across a full restart', () => withWorkspace(async (
   await press('Confirm')
   for (const name of imported) await recordRow(page, name).waitFor()
   assert.equal(await page.locator('tbody tr').count(), before + imported.length)
+}
 
-  const fresh = await restartAndLogin()
+async function verifyRound(fresh, { company, person, opportunity, field, value, imported }) {
   await fresh.getByText('Harbor Workspace', { exact: true }).waitFor()
   await fresh.getByRole('link', named('Companies')).click()
   for (const name of imported) {
@@ -107,7 +126,7 @@ test('five CRM flows persist across a full restart', () => withWorkspace(async (
     assert.equal(await recordRow(fresh, name).count(), 1)
   }
   await fresh.getByText(company, { exact: true }).click()
-  await fieldValue(fresh).getByText('Gold verified', { exact: true }).waitFor()
+  await fieldValue(fresh, field).getByText(value, { exact: true }).waitFor()
   await fresh.getByRole('link', named('People')).click()
   await recordRow(fresh, person).getByText(company, { exact: true }).waitFor()
   await fresh.getByRole('link', named('Opportunities')).click()
@@ -115,6 +134,42 @@ test('five CRM flows persist across a full restart', () => withWorkspace(async (
   const savedCard = fresh.locator('[data-rfd-droppable-id]').nth(2).locator('[data-rfd-draggable-id]').filter({ hasText: opportunity })
   await savedCard.getByText(company, { exact: true }).waitFor()
   await savedCard.getByText(person, { exact: true }).waitFor()
+}
+
+test('five CRM flows run twice on the same workspace and survive two full restarts', () => withWorkspace(async ({ page, restartAndLogin, createAnotherWorkspace }) => {
+  const workspaceName = page.getByText('Harbor Workspace', { exact: true })
+  await workspaceName.waitFor()
+  const logo = await workspaceName.evaluate(async element => {
+    const style = getComputedStyle(element.previousElementSibling).backgroundImage
+    const source = /^url\(["']?(.*?)["']?\)$/.exec(style)?.[1]
+    if (!source || new URL(source).origin !== window.location.origin) return false
+    const image = new Image()
+    image.src = source
+    await image.decode()
+    return image.naturalWidth > 0
+  })
+  assert.ok(logo, 'The navigation header must display its default workspace logo offline')
+  const workspace = async tab => (await graphql(tab, '/metadata', '{ currentWorkspace { id displayName } }')).currentWorkspace
+  const first = await workspace(page)
+  await exerciseRound(page, rounds[0])
+  page = await restartAndLogin()
+  await verifyRound(page, rounds[0])
+  const second = await createAnotherWorkspace()
+  assert.notEqual((await workspace(second)).id, first.id)
+  await second.getByRole('link', named('Companies')).click()
+  await second.getByRole('columnheader', named('Name')).waitFor()
+  const isolated = await graphql(second, '/graphql',
+    'query($name:String!){companies(filter:{name:{eq:$name}}){edges{node{id}}}}', { name:rounds[0].company })
+  assert.deepEqual(isolated.companies.edges, [])
+  assert.equal(await recordRow(second, rounds[0].company).count(), 0)
+  await second.context().close()
+  assert.deepEqual(await workspace(page), first)
+  await exerciseRound(page, rounds[1])
+  page = await restartAndLogin()
+  await page.getByRole('link', named('Companies')).waitFor()
+  assert.deepEqual(await workspace(page), first)
+  for (const round of rounds) await verifyRound(page, round)
+  await capture(page, 'two-rounds-board')
 }))
 
 async function graphql(page, endpoint, query, variables = {}) {
@@ -253,6 +308,7 @@ test('company handoff checklist shows the account owner, related contacts and on
   assert.equal(await dealLink.getAttribute('href'), '/object/opportunity/' + openDeal.id)
   await checklist.getByText('Meeting', { exact: true }).waitFor()
   assert.deepEqual(await checklist.getByRole('link').allTextContents(), ['Mia Porter', 'Harbor Renewal'])
+  await capture(page, 'handoff-checklist')
   await dealLink.click()
   await page.waitForURL('**/object/opportunity/' + openDeal.id)
   assert.equal(await toggle.count(), 0)
@@ -289,4 +345,154 @@ test('company handoff checklist shows the account owner, related contacts and on
     assert.deepEqual(await links.allTextContents(), expected)
     assert.equal(await more.count(), 0)
   }
+}))
+
+test('sales workbench uses the same workspace after restart', async t => withWorkspace(async session => {
+  let page = session.page
+  async function caseInWorkspace(name, run) {
+    let failure
+    await t.test(name, async () => {
+      try { await run() } catch (error) { failure = error; throw error }
+    })
+    // Node reports nested failures on the parent without rejecting t.test().
+    // Propagate them to the fixture so it keeps the failing page and backend log.
+    if (failure) throw failure
+  }
+  const api = (query, variables) => graphql(page, '/graphql', query, variables)
+  const go = path => page.goto(new URL(path, page.url()).href)
+  const open = async title => {
+    await page.getByRole('button', named(title)).click({ timeout: 20000 })
+    return page.getByRole('region', named(title))
+  }
+  const { account, other } = await api('mutation { account: createCompany(data:{name:"Orchid Marine"}){id} other: createCompany(data:{name:"Other Marine"}){id} }')
+  const { buyer, tech, approver, stranger, deal } = await api(`mutation($company: UUID!, $other: UUID!) {
+    buyer:createPerson(data:{companyId:$company, name:{firstName:"Jess",lastName:"Buyer"}}){id}
+    tech:createPerson(data:{companyId:$company, name:{firstName:"Li",lastName:"Tech"}}){id}
+    approver:createPerson(data:{companyId:$company, name:{firstName:"Aya",lastName:"Finance"}}){id}
+    stranger:createPerson(data:{companyId:$other, name:{firstName:"Outside",lastName:"Contact"}}){id}
+    deal:createOpportunity(data:{companyId:$company,name:"Orchid Offshore",stage:SCREENING,closeDate:"2033-05-12T12:00:00Z",amount:{amountMicros:100000000000,currencyCode:"CNY"}}){id}
+    dollars:createOpportunity(data:{companyId:$company,name:"Orchid Dollars",stage:MEETING,closeDate:"2033-05-17T12:00:00Z",amount:{amountMicros:500000000,currencyCode:"USD"}}){id}
+  }`, { company: account.id, other: other.id })
+  const dateAfter = days => { const d = new Date(); d.setDate(d.getDate() + days); return d.toLocaleDateString('sv-SE') }
+  const due = dateAfter(20), next = dateAfter(385)
+  let taskId
+
+  await caseInWorkspace('weighted forecast separates currencies and reacts to stage changes', async () => {
+    await go('/objects/opportunities')
+    const view = await open('Weighted sales forecast')
+    await view.getByLabel('Screening (%)', { exact: true }).fill('35')
+    await view.getByLabel('Meeting (%)', { exact: true }).fill('65')
+    await view.getByRole('button', named('Save probabilities')).click()
+    await view.getByText('Saved', { exact:true }).waitFor()
+    const cny = view.getByRole('group', named('2033-05 · CNY'))
+    const usd = view.getByRole('group', named('2033-05 · USD'))
+    await cny.getByText('35000', { exact: true }).waitFor()
+    await usd.getByText('325', { exact: true }).waitFor()
+    assert.equal(await cny.getByRole('link', named('Orchid Offshore')).getAttribute('href'), '/object/opportunity/' + deal.id)
+    await page.getByRole('link', named('By Stage')).click()
+    const forecastToggle = page.getByRole('button', named('Weighted sales forecast'))
+    if (await forecastToggle.getAttribute('aria-expanded') === 'false') await forecastToggle.click()
+    await moveCard(page, 'Orchid Offshore')
+    await cny.getByText('65000', { exact: true }).waitFor()
+    await usd.getByText('325', { exact: true }).waitFor()
+    await capture(page, 'weighted-forecast')
+  })
+
+  await caseInWorkspace('renewal warnings create one linked task for the period', async () => {
+    await go('/object/company/' + account.id)
+    const view = await open('Customer renewal')
+    await view.getByLabel('Renewal date', { exact: true }).fill(due)
+    await view.getByRole('button', named('Save date')).click()
+    const follow = view.getByRole('button', named('Create follow-up task'))
+    await follow.click()
+    const task = view.getByRole('link', named('Open follow-up task'))
+    await task.waitFor()
+    taskId = (await task.getAttribute('href')).split('/').at(-1)
+    assert.ok(taskId)
+    const followRequest = () => graphql(page, '/metadata', `mutation($input:JSONObject!){
+      updateSalesWorkbench(action:"follow",input:$input)
+    }`, { input:{ id:account.id,due } })
+    const retried = await Promise.all([followRequest(), followRequest()])
+    assert.ok(retried.every(result => result.updateSalesWorkbench.taskId === taskId))
+    await go('/objects/companies')
+    const queue = await open('Renewals due within 30 days')
+    const row = queue.getByRole('listitem').filter({ hasText: 'Orchid Marine' })
+    await row.getByText(due, { exact: true }).waitFor()
+    await capture(page, 'renewal-queue')
+    await row.getByRole('link', named('Orchid Marine')).click()
+    const again = await open('Customer renewal')
+    await again.getByRole('link', named('Open follow-up task')).waitFor()
+    const { taskTargets } = await api('query($c:ID!){taskTargets(filter:{companyId:{eq:$c}}){edges{node{taskId}}}}', { c: account.id })
+    assert.deepEqual(taskTargets.edges.map(e => e.node.taskId), [taskId])
+    // A fresh period has no task yet. Two simultaneous first requests (valid UUID
+    // spellings with different case) must create exactly one task and one target.
+    const change = async (action, input) => (await graphql(page, '/metadata',
+      'mutation($action:String!,$input:JSONObject!){updateSalesWorkbench(action:$action,input:$input)}',
+      { action,input })).updateSalesWorkbench
+    await change('schedule',{ id:other.id, due:next, version:0 })
+    const [lower,upper] = await Promise.all([other.id, other.id.toUpperCase()].map(id => change('follow',{ id,due:next })))
+    assert.equal(lower.taskId,upper.taskId)
+    const targets = await api('query($c:ID!){taskTargets(filter:{companyId:{eq:$c}}){edges{node{id taskId}}}}',{ c:other.id })
+    assert.deepEqual(targets.taskTargets.edges.map(e => e.node.taskId),[lower.taskId])
+    // A detached task no longer belongs to that company's renewal. Advancing the
+    // period must leave the task's independently managed status untouched.
+    await api('mutation($id:ID!){deleteTaskTarget(id:$id){id}}',{ id:targets.taskTargets.edges[0].node.id })
+    await change('renew',{ id:other.id, due:dateAfter(750),version:lower.version })
+    const detached = await api('query($id:ID!){tasks(filter:{id:{eq:$id}}){edges{node{status}}}}',{ id:lower.taskId })
+    assert.equal(detached.tasks.edges[0].node.status,'TODO')
+  })
+
+  await caseInWorkspace('decision map records approvers and restricts contacts to the deal company', async () => {
+    await go('/object/opportunity/' + deal.id)
+    const map = await open('Buying decision map')
+    await map.getByText('Budget approver unconfirmed', { exact: true }).waitFor()
+    const picker = role => map.getByRole('combobox', named(role))
+    await picker('Procurement contact').selectOption(buyer.id)
+    await picker('Technical reviewer').selectOption(tech.id)
+    await picker('Procurement contact refers to').selectOption('technical')
+    await map.getByRole('button', named('Save decision map')).click()
+    await map.getByText('Budget approver unconfirmed', { exact: true }).waitFor()
+    await map.getByRole('listitem').filter({ hasText:'Jess Buyer' }).getByRole('link', named('Li Tech')).waitFor()
+    assert.equal(await picker('Budget approver').locator('option[value="' + stranger.id + '"]').count(), 0)
+    await picker('Budget approver').selectOption(approver.id)
+    await picker('Technical reviewer refers to').selectOption('budget')
+    await map.getByRole('button', named('Save decision map')).click()
+    await map.getByText('All three roles confirmed', { exact: true }).waitFor()
+    await capture(page, 'decision-map')
+  })
+
+  await caseInWorkspace('forecast, renewal task and decision links survive a full restart and renewal advances the period', async () => {
+    page = await session.restartAndLogin()
+    await page.getByRole('link', named('Companies')).waitFor()
+    await go('/objects/opportunities')
+    const forecastView = await open('Weighted sales forecast')
+    await forecastView.getByRole('group', named('2033-05 · CNY')).getByText('65000', { exact: true }).waitFor()
+    assert.equal(await forecastView.getByLabel('Screening (%)', { exact:true }).inputValue(), '35')
+    assert.equal(await forecastView.getByLabel('Meeting (%)', { exact:true }).inputValue(), '65')
+    await go('/object/opportunity/' + deal.id)
+    const map = await open('Buying decision map')
+    await map.getByText('All three roles confirmed', { exact: true }).waitFor()
+    const relationships = [
+      ['Procurement contact', 'Jess Buyer', 'technical', 'Li Tech', tech.id],
+      ['Technical reviewer', 'Li Tech', 'budget', 'Aya Finance', approver.id],
+    ]
+    for (const [role, from, toRole, to, id] of relationships) {
+      assert.equal(await map.getByRole('combobox', named(role + ' refers to')).inputValue(), toRole)
+      const edge = map.getByRole('listitem').filter({ hasText:from }).filter({ hasText:to })
+      assert.equal(await edge.getByRole('link', named(to)).getAttribute('href'), '/object/person/' + id)
+    }
+    await go('/object/company/' + account.id)
+    const renewal = await open('Customer renewal')
+    await renewal.getByRole('link', named('Open follow-up task')).waitFor()
+    assert.equal(await renewal.getByLabel('Renewal date', { exact: true }).inputValue(), due)
+    await renewal.getByLabel('Next renewal date', { exact: true }).fill(next)
+    await renewal.getByRole('button', named('Complete renewal')).click()
+    await renewal.getByText(next, { exact: true }).waitFor()
+    const { tasks } = await api('query($id:ID!){tasks(filter:{id:{eq:$id}}){edges{node{id status}}}}', { id: taskId })
+    assert.deepEqual(tasks.edges.map(e => e.node.status), ['DONE'])
+    await go('/objects/companies')
+    const queue = await open('Renewals due within 30 days')
+    await queue.getByText('No renewals due', { exact: true }).waitFor()
+    assert.equal(await queue.getByRole('link', named('Orchid Marine')).count(), 0)
+  })
 }))
