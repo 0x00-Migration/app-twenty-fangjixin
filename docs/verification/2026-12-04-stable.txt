@@ -67,3 +67,26 @@ Rancher Desktop 的 Linux 非 root 账号断网运行 16 项回归，全数通�
 加权预测区分币种、随看板阶段变化，通过。每个续约期只建一次任务，通过。
 决策图谱限制联系人公司、保存审批关系，通过。整套应用重启后，概率、续约任务、决策关系的读回和下一期推进，通过。
 sales workbench uses the same workspace after restart，通过（466 秒）。Node 汇总 5 项通过，0 项失败，含外层用例。
+
+比赛仓库从安装修复代码重新构建的发布文件
+提交 db158d0d4292e5f68498eb7497794cad7d005b20，Check and build https://github.com/0x00-Migration/app-twenty-fangjixin/actions/runs/47298000520
+该次构建使用 acdev 1.2.3。服务测试 16/16，包审计 60,955 项，系统包、普通用户初装和重装内容逐项一致。
+CI 的 Chromium 报告 9/9（计入子用例），官方原生窗口报告 1/1。acdev check 和 acdev build 均通过。
+从该次 Actions 下载两个原始文件，分别核对其文件内容与 GitHub 公布的 SHA-256。
+26a2281bf290882af61953acda2763458612a90e59d855e37b92f8503f10f6d4  twenty-dopame-v0.31.3-linux-x64.tar.gz
+51a495d058e46cb22119255352242781b9902c86390189bd353e17ac61e50418  twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst
+
+修复后的普通用户安装包，稳定镜像内的独立 Chromium
+five CRM flows run twice on the same workspace and survive two full restarts，通过（1,643 秒）。
+两轮均在 Harbor Workspace。第二次重启后的两张 Meeting 卡片是 Seaward Fleet 和 Harbor Renewal。前者关联 Seaward Shipping 和 Seaward Buyer，后者关联 Rancher Harbor 和 Harbor Contact。
+独立回归验证了三种情况，必填数值修正及合法零值（236 秒）、后台任务写入对应公司时间线（181 秒）、客户负责人交接清单（166 秒）。
+这批 Chromium 测试报告 4/4，失败 0、跳过 0，总耗时 2,229 秒。
+
+比赛仓库以上 CI 实物在 12 月 3 日设备的默认账号复装
+核对 GitHub 的 SHA-256 后，把下载的 .tar.gz 放入 UID 1000 的“下载”。用 README 命令在默认用户目录连续重装，均输出“Twenty 已安装”。旧、新数据路径仍指向原 inode 65026:533844。
+Mac 安装脚本的选包处理函数使用同次 CI 的 .pkg.tar.zst，经过 acdev 1.2.3 的开发虚拟机通道安装。设备回读 twenty-dopame 0.31.3-2，pacman -Qk 报告 1,522 个文件、缺失 0。按 package.json、web、backend 逐项比较系统包和普通用户包，全部相同。该次复验覆盖选包后的安装处理。
+从稳定桌面右上角搜索 Twenty，点击应用。17:09:23 使用原持久存储，17:11:09 数据迁移完成，17:12:36 worker 就绪，17:12:41 server 就绪。重新构建的 CI 归档在第一次打开时需重新展开运行文件，本次从选定存储到 server 就绪耗时 198 秒。
+系统桌面显示 All - Companies。单独截取的应用窗口列出原工作区 Stable Harbor、6 家公司，首行 Stable Harbor 1203 的创建人仍为 Stable Tester。
+该发布包桌面进程组 memory.max 为 1,073,741,824 字节，memory.peak 为 992,882,688 字节。memory.events 的 high 为 10,368，max、oom 和 oom_kill 都为 0。
+
+隔离的可见 acdev 测试窗口在本镜像上的两次复核。首次在 Add 后等待 Name 输入超时，第二次在初始列表中等待 Airbnb 行超时。第二次的语义快照显示 All · 5、Name 列头和五个复选框，行文本未呈现。上面的系统启动器截图可以读到 Airbnb 和其余五家公司的名称。
