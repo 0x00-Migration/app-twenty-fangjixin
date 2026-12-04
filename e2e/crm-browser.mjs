@@ -150,6 +150,9 @@ test('five CRM flows run twice on the same workspace and survive two full restar
     return image.naturalWidth > 0
   })
   assert.ok(logo, 'The navigation header must display its default workspace logo offline')
+  await page.getByRole('link', named('Companies')).click()
+  const airbnb = page.getByRole('row').filter({ has: page.getByText('Airbnb', { exact: true }) })
+  await airbnb.getByText('A', { exact: true }).waitFor()
   const workspace = async tab => (await graphql(tab, '/metadata', '{ currentWorkspace { id displayName } }')).currentWorkspace
   const first = await workspace(page)
   await exerciseRound(page, rounds[0])

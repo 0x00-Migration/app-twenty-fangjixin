@@ -77,6 +77,11 @@ export async function withWorkspace(scenario) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
     const page = await context.newPage()
     page.setDefaultTimeout(60000)
+    page.on('request', request => {
+      if (new URL(request.url()).hostname === 'favicon.twenty.com') {
+        rejectBackend(Error('Opening CRM records requested an external company favicon'))
+      }
+    })
     page.on('crash', () => rejectBackend(Error('Chromium renderer crashed')))
     page.on('pageerror', error => rejectBackend(Error('Unhandled browser exception: ' + error.message)))
     page.on('dialog', async dialog => {
