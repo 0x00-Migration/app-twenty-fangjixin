@@ -6,42 +6,45 @@ Dopame OS 上的本地 Twenty CRM。打开应用会启动 PostgreSQL、Redis、T
 
 | 复核目标 | 从哪里开始 | 可核对的结果 |
 | --- | --- | --- |
-| 安装、首次打开 | [安装与首次启动](#install) | 11 月 22 日设备镜像的本地包由管理员用 pacman 安装。随后从启动器注册，应用自动初始化服务 |
+| 安装、首次打开 | [安装与首次启动](#install) | 12 月 3 日稳定镜像可用普通账号离线安装；从启动器打开后，应用自动初始化服务 |
 | 官方五项与重启保留 | [核心功能与两轮数据](#core-check) | 公司名称、关联人、商机阶段、自定义字段和 CSV 记录可逐条对照 |
 | 四项扩展 | [交接清单](#handoff) · [销售预测](#forecast) · [续约](#renewal) · [决策图谱](#decision-map) | 每项都有正常操作、对照数据和可复查的结果 |
 | 已经实际跑过哪些步骤 | [本版验收记录](#verification) | 可按设备镜像、Rancher 原生窗口和 Chromium 查到各自的实测范围 |
 | 构建来源与第三方依赖 | [原项目](#原项目)及[服务](#服务) | 固定上游提交、AGPL 许可证，PostgreSQL 和 Redis 均随包 |
 | 总管加分 | [总管](#总管) | 已加语义的控件、实际验证范围和已声明的 actions 数量 |
 
-本项目使用比赛指定的 **acdev 1.2.3**。11 月 22 日 x86_64 镜像用于临时设备验证。主办方依据截止时组织仓库的 `main` 重新打包。评测 Agent 在干净的 Dopame OS 上按清单实际操作，再由两位工程师复核。通过核心验收后，新增功能按本 README 逐项核对。[赛事验收安排](https://0x00.community/zh-CN/events/star-hunter/) · [选手指南](https://0x00.community/zh-CN/events/star-hunter/guide/) · [Twenty 核心清单与加分规则](https://0x00.community/zh-CN/events/star-hunter/projects/#sh-019)
+本项目使用比赛指定的 **acdev 1.2.3**。本次设备复核使用 **2026-12-03 12:53:13 UTC** 的官方 x86_64 稳定镜像。11 月 22 日的记录保留作历史对照。主办方依据截止时组织仓库的 `main` 重新打包。评测 Agent 在干净的 Dopame OS 上按清单实际操作，再由两位工程师复核。通过核心验收后，新增功能按本 README 逐项核对。[赛事验收安排](https://0x00.community/zh-CN/events/star-hunter/) · [选手指南](https://0x00.community/zh-CN/events/star-hunter/guide/) · [Twenty 核心清单与加分规则](https://0x00.community/zh-CN/events/star-hunter/projects/#sh-019)
 
 <a id="install"></a>
 
 ## 安装与首次启动
 
-若使用现成产物，在 GitHub Actions 中打开与待测提交对应的 **Check and build** 成功运行，到 **Artifacts** 下载 `twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst`。这是 Linux x86_64 系统包，可以整包安装和重装。从截止版本源码复核时，按[构建与复核](#build-check)在本地生成相同格式的包。另一个 `.tar.gz` 供开发者检查 `acdev build` 生成的原始应用目录。两份产物都包含同一套前端、后端、PostgreSQL 和 Redis。系统包发行号为 `0.31.3-2`，上游代码固定在 `v0.31.3`。
+**直接在 x86_64 Dopame OS 设备上安装。** 在比赛仓库的 **Actions → Check and build** 中选定要核对的 `main` 提交，到 **Artifacts** 下载 `twenty-dopame-install-x86_64.sh`，保留原文件名，存到当前账号的“下载”目录。它包含完整的 Twenty、PostgreSQL 和 Redis。下载结束即可断网。评审从源码重打包时，运行下文的构建步骤也会得到这份文件。[主分支构建记录](https://github.com/0x00-Migration/app-twenty-fangjixin/actions/workflows/check.yml?query=branch%3Amain) · [从源码生成安装包](#build-check)
 
-**在 Mac 上使用 acdev 测试虚拟机**
+1. 登录平时使用 CRM 的普通桌面账号，打开系统自带的“终端”，运行下面这一行。安装器使用系统自带的 Bun 和归档工具。安装前会校验内含归档的 SHA-256，完整校验后才替换应用目录。
 
-1. 在已经装有比赛版 `acdev 1.2.3` 的 Mac 上启动 **x86_64** Dopame 虚拟机。下载上面的系统包，再从同一提交下载脚本的原文件。[Mac 图形安装脚本](packaging/Install%20Twenty%20in%20VM.applescript)
-2. 用 macOS 自带的“脚本编辑器”打开脚本，点击工具栏的 ▶ 运行，选择下载的 `.pkg.tar.zst`。使用标准虚拟机时点击“默认虚拟机”。使用独立测试目录时点击“选择目录…”，选择里面有 `run/` 的虚拟机目录。
-3. 看到“安装完成”后，回到 Dopame 启动器搜索 **Twenty**。如果当前会话还没有找到它，注销桌面并重新登录。点击团队图标下的 Twenty。首次打开会显示“正在启动 CRM，首次打开需要准备工作区。”数据库初始化、迁移和后台服务启动都由应用完成。看到 **Continue With Email** 后即可注册账号和工作区。[在 11 月 22 日镜像的启动器中找到 Twenty](docs/verification/dopame-launcher.png)
+   ```sh
+   sh "$(xdg-user-dir DOWNLOAD)/twenty-dopame-install-x86_64.sh"
+   ```
 
-**在 Dopame OS 设备上直接安装**
+2. 看到“Twenty 已安装”后，打开桌面启动器，搜索 **Twenty**。当前会话若未显示该入口，注销桌面并以同一账号重新登录。在启动器中点带团队图标的 **Twenty**。
+3. 首次打开时，应用会在本机初始化数据库和队列，执行迁移，启动 server 和 worker。出现 **Continue With Email** 后注册账号、工作区和成员，便可开始下面的五项操作。再次安装时先关闭 Twenty，然后用原账号运行同一个安装包。客户资料、登录密钥、上传文件和队列保存在应用目录之外。[核心功能与两轮数据](#core-check)
 
-在 2026-11-22 的官方 x86_64 镜像里，系统“文件”双击本地系统包会提示没有对应的程序。把系统包保存到“下载”目录后，由管理员在终端执行下面的一条命令。pacman 会将应用登记到系统包数据库。随后按上面的第 3 步打开 Twenty，应用会自行初始化本地服务。
+安装位置为 `$XDG_DATA_HOME/acde/packages/twenty`，默认是 `~/.local/share/acde/packages/twenty`。普通用户对自己的目录有写权限，全程无需管理员密码、pacman、手工配置数据库或安装依赖。设备端首次安装仍有上面的一行终端命令。12 月 3 日稳定镜像的“文件”打开本地 `.pkg.tar.zst` 时，桌面提示缺少对应程序，所以图形双击系统包仍有局限。[Dopame 官方安装目录和发现规则](https://docs.dopame.ai/zh/guide/install/) · [稳定镜像上的实际提示](docs/verification/dopame-1203-package-open.png)
 
-```sh
-sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst"
-```
+**从 Mac 图形安装到 acdev 测试虚拟机。** 如果评审在 Mac 上运行 Dopame 虚拟机，可以全程用鼠标完成安装。
 
-系统包安装在 `/usr/share/acde/packages/twenty/`，每个桌面用户的 CRM 数据保存在自己的应用数据目录。已有用户级 Twenty 安装时，Dopame 会优先启动该副本。切换安装方式前先关闭 Twenty，使用原安装工具卸载用户级副本并选择保留数据。开发者从源码构建时也可以用 `acdev install` 安装到当前用户目录。[Dopame 官方安装说明](https://docs.dopame.ai/zh/guide/install/)
+1. 启动比赛版 `acdev 1.2.3` 的 x86_64 虚拟机。从同一提交的 Artifacts 下载 `twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst`，并下载脚本原文件。[Mac 图形安装脚本](packaging/Install%20Twenty%20in%20VM.applescript)
+2. 用 macOS 自带的“脚本编辑器”打开脚本，点 ▶，选择系统包。标准虚拟机选“默认虚拟机”。独立测试目录选“选择目录…”，指定里面有 `run/` 的虚拟机目录。
+3. 看到“安装完成”后，回到 Dopame 登录桌面，依照上面第 2、3 步打开应用。这条路径由宿主机通过 acdev 开发通道安装系统包，位置为 `/usr/share/acde/packages/twenty`。同一账号同时有两种安装时，启动器优先使用用户包。[在 11 月 22 日测试镜像中实际找到的入口](docs/verification/dopame-launcher.png)
+
+同次构建的第三份产物 `twenty-dopame-v0.31.3-linux-x64.tar.gz` 保留原始应用目录、可执行位和库符号链接。用户安装器封装这份归档，系统包也从它生成。CI 将两种安装结果的 `package.json`、`web/`、`backend/` 与经过审计的 `.acde/` 逐项比对。[CI 工作流](.github/workflows/check.yml)
 
 ### 已知限制
 
-上述镜像的客机桌面缺少本地系统包图形安装入口。Mac 图形脚本依赖宿主机的 acdev 测试通道。工作区的默认 Twenty Logo 已随包分发，离线使用时从应用自身加载。系统启动器显示团队图标，CRM 内显示 Twenty 的品牌图案。上游随新工作区创建的示例联系人使用外部头像，断网时这些照片无法加载。
+工作区的默认 Twenty Logo 已随包分发，离线使用时从应用自身加载。系统启动器显示团队图标，CRM 内显示 Twenty 的品牌图案。上游随新工作区创建的示例联系人使用外部头像，断网时这些照片无法加载。
 
-冷启动需要展开运行文件并完成上游数据库迁移。12 月 4 日单独运行 2 核、3 GiB 临时虚拟机，从点击 Twenty 到 server 报告就绪约 57 秒。12 月 3 日与其他测试并行时，上一版约 6 分钟才显示注册页，同机的原生窗口测试还曾遇到拖动后 90 秒内未更新列计数，单独重跑后通过。
+冷启动需要展开运行文件并完成上游数据库迁移。12 月 4 日单独运行 11 月 22 日镜像的 2 核、3 GiB 临时虚拟机，从点击 Twenty 到 server 报告就绪约 57 秒。12 月 3 日与其他测试并行时，上一版约 6 分钟才显示注册页，同机的原生窗口测试还曾遇到拖动后 90 秒内未更新列计数，单独重跑后通过。
 
 在 11 月 22 日镜像的可见原生窗口验收中，首次创建工作区时有一帧采样只显示白色内容区。随后工作区导航自动出现，五项操作均完成。两次截图之间的连续空白时长尚未测定。
 
@@ -71,7 +74,7 @@ sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-2-x86_64.pkg.tar.z
 | Redis | 7.2.17 | `$ACDE_APP_SOCKETS/redis.sock`。TCP 端口设为 0，AOF 写入 `$ACDE_APP_DATA/redis/` |
 | Twenty | v0.31.3 | 页面连接运行时的 `3000.sock`。初始化期间由 `boot.sock` 提供启动页，server 和 worker 就绪后转接到 `twenty.sock`。上传写入 `$ACDE_APP_DATA/files/` |
 
-现场需要额外安装的应用服务为 **0 个**。数据库、扩展、缓存、队列和默认字体都来自应用包。系统包声明的运行环境是 Dopame 自带的 `acdes` 和 `bun`，11 月 22 日测试镜像自带 Bun 1.4.4。本次 x86_64 系统包约 118 MiB，安装文件约 169 MiB，首次启动还会在用户数据目录展开 Twenty 运行文件。[系统包定义](packaging/PKGBUILD)
+现场需要额外安装的应用服务为 **0 个**。数据库、扩展、缓存、队列和默认字体都来自应用包。系统包声明的运行环境是 Dopame 自带的 `acdes` 和 `bun`，12 月 3 日稳定镜像自带 acdes 0.2.1 和 Bun 1.4.4。本次 x86_64 系统包约 118 MiB，安装文件约 169 MiB，首次启动还会在用户数据目录展开 Twenty 运行文件。[系统包定义](packaging/PKGBUILD)
 
 重建所需工具和命令见下文。[构建与复核](#build-check)
 
@@ -104,10 +107,12 @@ sudo pacman -U "$(xdg-user-dir DOWNLOAD)/twenty-dopame-0.31.3-2-x86_64.pkg.tar.z
 
 ### 本版验收记录
 
-2026 年 12 月 4 日使用 `acdev 1.2.3` 和系统包 `0.31.3-2` 进行本地验收。测试结果摘录中保留了用例名与本次两个产物的 SHA-256，便于和截图交叉核对。[本次验收输出](docs/verification/2026-12-04.txt)
+下表按镜像和运行方式列出本地验收。12 月 3 日稳定镜像使用全新虚拟磁盘，系统内置 acdev 1.2.3。ISO 的 SHA-256 为 `7273e08ad61ba97a13ecc64207938811a5db72be73e026a2fe38c249ac119fdd`。先将三项销售扩展与已有交接清单合并到比赛 `main`，再用该提交生成的安装产物核验。[官方 ISO](https://dl.0x00.community/iso/dopameos-20261203T125313Z-x86_64.iso) · [官方 SHA-256](https://dl.0x00.community/iso/dopameos-20261203T125313Z-x86_64.iso.sha256) · [合并后的主分支构建](https://github.com/0x00-Migration/app-twenty-fangjixin/actions/runs/47282952335) · [历史镜像及 Rancher 验收输出](docs/verification/2026-12-04.txt)
 
 | 环境与对象 | 运行和复核结果 |
 | --- | --- |
+| **12 月 3 日稳定镜像 · 设备端离线用户安装** | 初始系统和账号均未装 Twenty。账号 UID 1000 在终端运行用户安装器。安装结果与比赛 CI 系统包的清单、前端、后端逐项相同。阻断该账号对外新建连接后重复安装成功。[设备记录和产物摘要](docs/verification/2026-12-04-stable.txt) |
+| **同一稳定镜像 · 系统包中的 CRM** | 使用独立的 Chromium 测试工具，从系统包解出的应用在同一工作区完成官方五项两轮，两次重启之后仍读到原记录。必填 CSV 数值的拦截、补值和显式零，以及 worker 写入公司活动时间线的独立用例通过。[五项及独立用例](e2e/crm-browser.mjs) |
 | 11 月 22 日官方 x86_64 临时镜像 · 系统安装与桌面启动 | 新建独立写入层，安装前查无 Twenty。Mac 安装脚本将本版系统包一次装入镜像，系统文件检查为 1,522 项、缺失 0 项。限制普通桌面用户的外部连接后，从启动器打开 Twenty，迁移完成，server 和 worker 就绪，应用套接字返回 `status: ok`，窗口显示 **Continue With Email**。[设备原生窗口截图](docs/verification/dopame-1122.png) |
 | 同一镜像 · 已安装的系统包 · Dopame 原生窗口 | 临时测试目录中的官方 1.2.3 驱动直接打开 `/usr/share/acde/packages/twenty`，在设备实际窗口中完成五项核心操作。返回看板后，Meeting 卡片仍关联 Rancher Harbor 和 Harbor Contact。重开公司详情可见 Gold verified。[设备上的看板、公司和联系人](docs/verification/dopame-1122-board.png) |
 | 同一镜像 · 已安装的系统包 · 断网 Chromium | 使用临时测试工具操作系统包中的 Twenty，在 Harbor Workspace 完成两轮业务操作，两次关闭并重启全部应用服务和浏览器。第二次登录后，原工作区的两家公司、两位联系人、Meeting 阶段、两个自定义字段值以及四条 CSV 记录逐项通过。在另注册的工作区中按名称查不到第一轮的公司。[镜像内第二次重启后的看板](docs/verification/two-rounds-board.png) |
@@ -208,6 +213,7 @@ acdev check --platform linux
 acdev build
 node scripts/audit-package.mjs
 bun run package:linux
+bun run package:user
 bun run package:dopame
 ```
 

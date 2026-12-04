@@ -1,0 +1,24 @@
+2026-12-04 · 官方 12 月 3 日稳定镜像 · x86_64
+
+镜像 dopameos-20261203T125313Z-x86_64.iso
+官方 SHA-256 7273e08ad61ba97a13ecc64207938811a5db72be73e026a2fe38c249ac119fdd
+从校验过的 ISO 在全新虚拟磁盘上安装。设备为 2 vCPU、4 GiB 内存，根分区 /dev/vda2，acfs。
+设备内置 acdes 0.2.1-1、acdev 1.2.3-1、bun 1.4.4-1。初始系统包和用户包中均查无 Twenty。
+测试驱动、补充的 Chromium 及其库置于 /var/tmp/twenty-validation；用户安装器使用镜像自带工具。
+
+比赛仓库四项扩展合并提交 6e03a93beff53c109ae756beb3513cdc27258440
+Check and build https://github.com/0x00-Migration/app-twenty-fangjixin/actions/runs/47282952335
+从该次主分支 CI 下载并核对 GitHub 公布的 SHA-256
+c20203fbf418c1eb92495d565a20448e06dc624ef626205edac8c272210d66f9  twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst
+445661e3c99184d8f15b13058e39c44c736573667eb65778ec2eece60dc9e806  twenty-dopame-v0.31.3-linux-x64.tar.gz
+
+设备端普通账号安装
+“文件”打开系统包得到“这台电脑上没有能打开 application/x-zstd-compressed-tar 文件的程序。”
+把同次构建的可移植归档封装成用户安装器，以普通下载文件的 0644 权限置于当前用户的“下载”。
+在系统自带终端运行 README 的一行 sh。当前账号 UID 1000，系统包目录里仍没有 Twenty。
+将用户包的 package.json、web、backend 与解开的 CI 系统包用 diff -qr --no-dereference 逐项比对，均相同。
+在测试 VM 阻断桌面账号新建对外连接后，再次运行同一安装器成功。
+1000
+Twenty 已安装。请在启动器搜索 Twenty。若尚未出现，请注销桌面并重新登录。
+dopame 700 /home/dopame/.local/share/acde/packages/twenty
+dopame 755 /home/dopame/.local/share/acde/packages/twenty/backend/runtime/native/postgres/bin/initdb
