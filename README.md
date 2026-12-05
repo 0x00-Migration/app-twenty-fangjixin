@@ -32,11 +32,7 @@ Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。�
 
 安装位置为 `$XDG_DATA_HOME/acde/packages/twenty`，默认是 `~/.local/share/acde/packages/twenty`。普通用户对自己的目录有写权限，全程无需管理员密码、pacman、手工配置数据库或安装依赖。设备端首次安装仍有上面的一行终端命令。12 月 3 日稳定镜像的“文件”打开本地 `.pkg.tar.zst` 时，桌面提示缺少对应程序，所以图形双击系统包仍有局限。[Dopame 官方安装目录和发现规则](https://docs.dopame.ai/zh/guide/install/) · [稳定镜像上的实际提示](docs/verification/dopame-1203-package-open.png)
 
-**从 Mac 图形安装到 acdev 测试虚拟机。** 如果评审在 Mac 上运行 Dopame 虚拟机，可以全程用鼠标完成安装。
-
-1. 启动比赛版 `acdev 1.2.3` 的 x86_64 虚拟机。从同一提交的 Artifacts 下载 `twenty-dopame-0.31.3-2-x86_64.pkg.tar.zst`，并下载脚本原文件。[Mac 图形安装脚本](packaging/Install%20Twenty%20in%20VM.applescript)
-2. 用 macOS 自带的“脚本编辑器”打开脚本，点 ▶，选择系统包。标准虚拟机选“默认虚拟机”。独立测试目录选“选择目录…”，指定里面有 `run/` 的虚拟机目录。
-3. 看到“安装完成”后，回到 Dopame 登录桌面，依照上面第 2、3 步打开应用。这条路径由宿主机通过 acdev 开发通道安装系统包，位置为 `/usr/share/acde/packages/twenty`。两种格式任选其一，升级时沿用原来的安装方式。测试中同时安装两种格式后，已有桌面会话继续启动系统目录里的版本。在 12 月 3 日镜像上复跑脚本的选包处理后，系统报告 1,522 个文件齐全，安装内容逐项符合普通用户包。[稳定镜像安装记录](docs/verification/2026-12-04-stable.txt) · [在 11 月 22 日测试镜像中实际找到的入口](docs/verification/dopame-launcher.png)
+**在 acdev 测试虚拟机中安装。** 启动 `acdev 1.2.3` 的 x86_64 虚拟机，把同一份 `.tar.gz` 安装包放进虚拟机内当前账号的“下载”目录，在 Dopame 桌面按上面的步骤安装和启动。升级时沿用原来的包格式。实测两种格式共存时，已有桌面会话继续启动系统目录 `/usr/share/acde/packages/twenty` 里的版本。[稳定镜像安装记录](docs/verification/2026-12-04-stable.txt)
 
 比赛 CI 发布可移植归档和系统包，两者来自同一次构建。制作系统包时会用普通账号在临时目录安装、重装可移植归档，逐项对照两种安装的 `package.json`、`web/`、`backend/`，并检查数据库程序的可执行权限。CI 另将系统包与经过审计的 `.acde/` 比对。[制包和安装核对](scripts/package-dopame.sh) · [CI 工作流](.github/workflows/check.yml)
 
@@ -129,7 +125,7 @@ Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。�
 | **同一稳定镜像 · 安装后的三项销售扩展** | 在独立 Chromium 中调整概率并拖动看板，按人民币和美元核对预测。为同一续约期只建了一条任务，决策图谱只允许选择商机所属公司的联系人。关闭整套服务后重新登录，概率、任务链接和两条决策关系均保留，完成续约后本期任务变为 Done。四个业务场景都通过。[界面验收](e2e/crm-browser.mjs) |
 | **同一稳定镜像 · 修复后的普通用户安装包** | 独立 Chromium 用同一账号完成五项操作两轮，每轮后关闭浏览器、server、worker、PostgreSQL 和 Redis，再重新登录。第二次打开时两笔商机都在 Meeting 阶段，公司的自定义字段和四条 CSV 记录仍能读回。另一个工作区查不到该客户。CSV 修正、worker 写入活动和负责人交接清单的三个独立用例也通过。[完整记录](docs/verification/2026-12-04-stable.txt) · [稳定镜像第二次重启后的看板](docs/verification/dopame-1203-two-rounds.png) |
 | **同一稳定镜像 · 系统包中的 CRM** | 使用独立的 Chromium 测试工具，从系统包解出的应用在同一工作区完成官方五项两轮，两次重启之后仍读到原记录。必填 CSV 数值的拦截、补值和显式零，以及 worker 写入公司活动时间线的独立用例通过。[五项及独立用例](e2e/crm-browser.mjs) |
-| 11 月 22 日官方 x86_64 临时镜像 · 系统安装与桌面启动 | 新建独立写入层，安装前查无 Twenty。Mac 安装脚本将本版系统包一次装入镜像，系统文件检查为 1,522 项、缺失 0 项。限制普通桌面用户的外部连接后，从启动器打开 Twenty，迁移完成，server 和 worker 就绪，应用套接字返回 `status: ok`，窗口显示 **Continue With Email**。[设备原生窗口截图](docs/verification/dopame-1122.png) |
+| 11 月 22 日官方 x86_64 临时镜像 · 系统安装与桌面启动 | 新建独立写入层，安装前查无 Twenty。通过 acdev 将本版系统包一次装入镜像，系统文件检查为 1,522 项、缺失 0 项。限制普通桌面用户的外部连接后，从启动器打开 Twenty，迁移完成，server 和 worker 就绪，应用套接字返回 `status: ok`，窗口显示 **Continue With Email**。[设备原生窗口截图](docs/verification/dopame-1122.png) |
 | 同一镜像 · 已安装的系统包 · Dopame 原生窗口 | 临时测试目录中的官方 1.2.3 驱动直接打开 `/usr/share/acde/packages/twenty`，在设备实际窗口中完成五项核心操作。返回看板后，Meeting 卡片仍关联 Rancher Harbor 和 Harbor Contact。重开公司详情可见 Gold verified。[设备上的看板、公司和联系人](docs/verification/dopame-1122-board.png) |
 | 同一镜像 · 已安装的系统包 · 断网 Chromium | 使用临时测试工具操作系统包中的 Twenty，在 Harbor Workspace 完成两轮业务操作，两次关闭并重启全部应用服务和浏览器。第二次登录后，原工作区的两家公司、两位联系人、Meeting 阶段、两个自定义字段值以及四条 CSV 记录逐项通过。在另注册的工作区中按名称查不到第一轮的公司。[镜像内第二次重启后的看板](docs/verification/two-rounds-board.png) |
 | 同一镜像 · 三项新增销售功能 | 预测随看板拖动从 35000 CNY 更新为 65000 CNY，美元项为 325 USD。又一次完整重启后，概率、续约任务和两条决策关系都能读回。完成本期续约后原任务为 Done，客户移出本期清单。[对应测试输出](docs/verification/2026-12-04.txt) |
