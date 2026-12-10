@@ -16,6 +16,7 @@ async function readPinned(path, digest) {
 // Keep that identity and the current metadata revision in the key on every request.
 function createWorkspaceSchemaProvider(baseSchema, conditionalSchema, merge) {
   const cache = new Map()
+  const pending = new Map()
   let staticSchema
   async function build(request) {
     const extra = typeof conditionalSchema === 'function' ? await conditionalSchema(request) : await conditionalSchema
@@ -26,24 +27,29 @@ function createWorkspaceSchemaProvider(baseSchema, conditionalSchema, merge) {
     const { workspace, workspaceMetadataVersion: version, user, apiKey, workspaceMemberId, baseUrl } = request.req
     const workspaceId = workspace?.id
     if (workspace && (!workspaceId || version == null || (!user?.id && !apiKey?.id))) return build(request)
-    const key = JSON.stringify([workspaceId, version, user?.id, apiKey?.id, workspaceMemberId, baseUrl])
+    const key = JSON.stringify([workspaceId, version, user?.id, apiKey?.id, workspaceMemberId, baseUrl,
+      user?.firstName, user?.lastName, apiKey?.name])
     const hit = cache.get(key)
     if (hit) {
       cache.delete(key)
       cache.set(key, hit)
       return hit.schema
     }
-    for (const [previous, entry] of cache) {
-      if (entry.workspaceId === workspaceId && entry.version < version) cache.delete(previous)
-    }
-    const schema = build(request).catch(error => {
-      if (cache.get(key)?.schema === schema) cache.delete(key)
-      throw error
-    })
-    cache.set(key, { workspaceId, version, schema })
-    // Each entry can hold a whole workspace's executable schema on a 1 GiB desktop.
-    if (cache.size > 8) cache.delete(cache.keys().next().value)
-    return schema
+    if (pending.has(key)) return pending.get(key)
+    const building = build(request).then(schema => {
+      // A slow older request must not displace a newer metadata revision.
+      for (const entry of cache.values()) {
+        if (entry.workspaceId === workspaceId && entry.version > version) return schema
+      }
+      for (const [previous, entry] of cache) {
+        if (entry.workspaceId === workspaceId && entry.version < version) cache.delete(previous)
+      }
+      cache.set(key, { workspaceId, version, schema })
+      if (cache.size > 8) cache.delete(cache.keys().next().value)
+      return schema
+    }).finally(() => pending.delete(key))
+    pending.set(key, building)
+    return building
   }
 }
 
@@ -88,4 +94,25 @@ replace('a=ve(t()),o={};le(r)&&(o[r.name]=!0),le(n)&&(o[n.name]=!0);const{object
   'a=ve(t());const{objectMetadataItem:i}=Gt({objectNameSingular:Ge.NoteTarget})')
 replace('return{id:!0,...Object.fromEntries(a.map(c=>[c.metadata.fieldName,!0])),...o,position:!0,noteTargets:Cc({objectMetadataItem:i}),taskTargets:Cc({objectMetadataItem:s})}',
   'return I.useMemo(()=>{const o={};le(r)&&(o[r.name]=!0),le(n)&&(o[n.name]=!0);return{id:!0,...Object.fromEntries(a.map(c=>[c.metadata.fieldName,!0])),...o,position:!0,noteTargets:Cc({objectMetadataItem:i}),taskTargets:Cc({objectMetadataItem:s})}},[a,r,n,i,s])')
-await writeFile(entry, code)
+// The table body mounts when the first result (including an empty list) is ready.
+function useNotifyFirstRecordPaint(scope) {
+  I.useEffect(() => {
+    if (firstRecordPaintReported || String(scope).includes('sign-up-mock-record-table-id') ||
+        !location.pathname.startsWith('/objects/')) return
+    let second
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        if (firstRecordPaintReported) return
+        firstRecordPaintReported = true
+        void fetch('/healthz', { method: 'HEAD', headers: { 'X-Twenty-First-View': 'painted' } }).catch(() => {})
+      })
+    })
+    return () => { cancelAnimationFrame(first); if (second !== undefined) cancelAnimationFrame(second) }
+  }, [scope])
+}
+replace('CTa=()=>{const{tableRowIdsState:e}=hr(),t=ve(e);return q(Ve,',
+  'CTa=()=>{const{tableRowIdsState:e,scopeId:scope}=hr(),t=ve(e);useNotifyFirstRecordPaint(scope);return q(Ve,')
+replace('mht=({recordId:e,rowIndex:t,isPendingRow:n})=>q(ETa,',
+  'mht=I.memo(({recordId:e,rowIndex:t,isPendingRow:n})=>q(ETa,')
+replace('k(eTa,{}),k(ob,{recordId:e})]}),CTa=', 'k(eTa,{}),k(ob,{recordId:e})]})),CTa=')
+await writeFile(entry, 'let firstRecordPaintReported=false;\n' + useNotifyFirstRecordPaint.toString() + '\n' + code)

@@ -4,7 +4,7 @@ const { join } = require('node:path')
 
 function identity(request) {
   return [request.workspace?.id, request.workspaceMetadataVersion, request.user?.id, request.apiKey?.id,
-    request.workspaceMemberId, request.baseUrl].join('/')
+    request.workspaceMemberId, request.baseUrl, request.user?.firstName, request.user?.lastName, request.apiKey?.name].join('/')
 }
 
 async function verifySchemaCache(server) {
@@ -13,7 +13,7 @@ async function verifySchemaCache(server) {
   const { GraphQLObjectType, GraphQLSchema, GraphQLString } = load('graphql')
   const driver = new YogaDriver()
   driver.httpAdapterHost = { httpAdapter: { getInstance: () => ({ use() {} }) } }
-  let builds = 0, failNext = false
+  let builds = 0, failNext = false, gate, entered
   driver.registerExpress({
     path: '/graphql', logging: false,
     conditionalSchema: async ({ req }) => {
@@ -21,6 +21,10 @@ async function verifySchemaCache(server) {
       if (failNext) {
         failNext = false
         throw Error('Test metadata is not ready')
+      }
+      if (gate && req.user?.id === 'pending') {
+        entered()
+        await gate
       }
       const owner = identity(req)
       return new GraphQLSchema({ query: new GraphQLObjectType({
@@ -63,6 +67,23 @@ async function verifySchemaCache(server) {
   for (let index = 0; index < 9; index++) await check({ ...newer, user: { id: 'fresh-' + index } })
   await check(newer)
   assert.equal(builds - before, 10, 'An evicted identity should build again')
+  await check({ ...newer, user: { id: 'a', firstName: 'Updated', lastName: 'Member' } })
+  for (const name of ['First key name', 'Renamed key']) {
+    await check({ ...a, user: undefined, workspaceMemberId: undefined, apiKey: { id: 'renamed', name } })
+  }
+  let release
+  const started = new Promise(resolve => { entered = resolve })
+  gate = new Promise(resolve => { release = resolve })
+  const pending = { ...newer, user: { id: 'pending' } }
+  const initialBuilds = builds
+  const first = check(pending)
+  await started
+  for (let i = 0; i < 9; i++) await check({ ...newer, user: { id: 'busy-' + i } })
+  const overlap = check(pending)
+  await new Promise(resolve => setImmediate(resolve))
+  release()
+  await Promise.all([first, overlap])
+  assert.equal(builds - initialBuilds, 10, 'Overlapping requests must share a pending build even when the ready cache is full')
   console.log('Yoga schema cache verified across workspace, identity, route, metadata change, error and eviction.')
 }
 module.exports = { verifySchemaCache }

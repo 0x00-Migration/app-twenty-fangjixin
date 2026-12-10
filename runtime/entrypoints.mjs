@@ -57,6 +57,17 @@ const bootstrap = async ()=>{
         maxFieldSize: (0, _bytes.default)(_settings.settings.storage.maxFileSize),
         maxFiles: 10
     }));
+    let reportedFirstView = false;
+    app.use('/healthz', (req, res, next)=>{
+        if (req.method !== 'HEAD' || req.get('X-Twenty-First-View') !== 'painted') return next();
+        if (!reportedFirstView) {
+            reportedFirstView = true;
+            process.send?.({
+                type: 'foreground-ready'
+            });
+        }
+        res.sendStatus(204);
+    });
     await app.listen(process.env.TWENTY_HTTP_SOCKET ?? Number(process.env.PORT ?? 3000));
     process.send?.({
         type: 'ready'

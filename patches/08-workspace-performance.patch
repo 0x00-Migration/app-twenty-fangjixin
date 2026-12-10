@@ -49,7 +49,7 @@
      }
 +    const previous = this.requestAuth.get(request);
 +    if (previous?.token === token) return previous.result;
-+    const result = this.validateBearerToken(token).catch((error) => {
++    const result: Promise<AuthContext> = this.validateBearerToken(token).catch((error) => {
 +      if (this.requestAuth.get(request)?.result === result) this.requestAuth.delete(request);
 +      throw error;
 +    });

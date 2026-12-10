@@ -1,0 +1,26 @@
+--- a/packages/twenty-server/src/main.ts
++++ b/packages/twenty-server/src/main.ts
+@@ -5,6 +5,7 @@
+ 
+ import bytes from 'bytes';
+ import { useContainer } from 'class-validator';
++import type { Request, Response, NextFunction } from 'express';
+ import { gql } from 'graphql-tag';
+ import { graphqlUploadExpress } from 'graphql-upload';
+ 
+@@ -59,6 +60,15 @@
+     }),
+   );
+ 
++  let reportedFirstView = false;
++  app.use('/healthz', (req: Request, res: Response, next: NextFunction) => {
++    if (req.method !== 'HEAD' || req.get('X-Twenty-First-View') !== 'painted') return next();
++    if (!reportedFirstView) {
++      reportedFirstView = true;
++      process.send?.({ type: 'foreground-ready' });
++    }
++    res.sendStatus(204);
++  });
+   await app.listen(process.env.TWENTY_HTTP_SOCKET ?? Number(process.env.PORT ?? 3000));
+   process.send?.({ type: 'ready' });
+   const prepareWorkspace = async () => {

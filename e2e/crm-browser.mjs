@@ -207,7 +207,7 @@ async function verifyRound(fresh, { company, person, opportunity, field, value, 
   await savedCard.getByText(person, { exact: true }).waitFor()
 }
 
-test('five CRM flows run twice on the same workspace and survive two full restarts', t => withWorkspace(async ({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers }) => {
+test('five CRM flows run twice on the same workspace and survive two full restarts', t => withWorkspace(async ({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers, verifyFirstPaint }) => {
   await t.test('optional SDKs load on demand and their packaged drivers still work', verifyOptionalDrivers)
   const workspaceName = page.getByText('Harbor Workspace', { exact: true })
   await workspaceName.waitFor()
@@ -230,6 +230,7 @@ test('five CRM flows run twice on the same workspace and survive two full restar
   await exerciseRound(page, rounds[0])
   if (process.env.TWENTY_MEASURE_SWITCHES === '1' || process.env.CI === 'true') {
     await measureListSwitches(page, rounds[0])
+    verifyFirstPaint(page)
   }
   page = await restartAndLogin()
   await verifyRound(page, rounds[0])

@@ -30,6 +30,7 @@ export async function withWorkspace(scenario) {
   let child
   let exited
   let browser
+  const firstPaintStatuses = new WeakMap()
   let passed = false
   let stopping = false
   let rejectBackend
@@ -80,6 +81,11 @@ export async function withWorkspace(scenario) {
     page.on('request', request => {
       if (new URL(request.url()).hostname === 'favicon.twenty.com') {
         rejectBackend(Error('Opening CRM records requested an external company favicon'))
+      }
+    })
+    page.on('response', response => {
+      if (new URL(response.url()).pathname === '/healthz' && response.request().headers()['x-twenty-first-view'] === 'painted') {
+        firstPaintStatuses.set(page, response.status())
       }
     })
     page.on('crash', () => rejectBackend(Error('Chromium renderer crashed')))
@@ -142,7 +148,10 @@ export async function withWorkspace(scenario) {
           SERVER_URL: origin, FRONT_BASE_URL: origin, ACCESS_TOKEN_SECRET: 'test', REFRESH_TOKEN_SECRET: 'test' },
       })
     }
-    await scenario({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers })
+    const verifyFirstPaint = page => {
+      if (firstPaintStatuses.get(page) !== 204) throw Error('The rendered record list did not notify the desktop supervisor')
+    }
+    await scenario({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers, verifyFirstPaint })
   }
 
   try {

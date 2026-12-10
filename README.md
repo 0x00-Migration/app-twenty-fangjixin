@@ -53,7 +53,7 @@ Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。�
 
 - [Redis 套接字补丁](patches/01-redis-unix-socket.patch)让 Twenty 的缓存和 BullMQ 使用同一个私有 Redis 套接字。
 - [前端同源补丁](patches/02-same-origin-front.patch)配合随包生成的 `env-config.js`，让页面向当前来源发起请求。安装目录只读也可以启动。
-- [进程启动补丁](patches/03-service-readiness.patch)让 server 监听应用私有套接字。迁移完成后先启动 HTTP 服务，收到就绪通知即开放工作区，再启动队列 worker。队列保存在 Redis 中。
+- [进程启动补丁](patches/03-service-readiness.patch)让 server 监听应用私有套接字。迁移完成后先启动 HTTP 服务，收到就绪通知即开放工作区，列表首次绘制后启动队列 worker。未打开列表时，worker 最迟在 HTTP 就绪 15 秒后开始加载。队列保存在 Redis 中。
 - [Bun 适配补丁](patches/04-bun-profiler.patch)移除 Sentry 的 V8 原生 CPU profiler。打包时同时把 bcrypt 换为 bcryptjs，sharp 和 libvips 切到 Linux x86_64 glibc 版本。
 - GraphQL 请求适配使 Yoga 能在 Bun 上读取已解析的 JSON 请求。元数据缓存读取响应副本，使原始响应仍可交给页面。工作区创建和自定义字段都会走这条请求路径。[请求处理补丁](patches/runtime/05-graphql-bun-request.patch) · [元数据缓存补丁](patches/06-metadata-response-cache.patch)
 - 应用重启后，在登录还未完成时打开商机列表地址，原版登录预览中的排序栏可能让整页显示错误。迁移包给预览表格传入它自己的列表标识，同样的访问会正常回到欢迎页，登录后可以继续打开商机。[登录预览修复](scripts/apply-signin-scope.mjs)

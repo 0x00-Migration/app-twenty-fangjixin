@@ -37,15 +37,22 @@ test('HTTP serves the CRM while the queue worker is still starting', async () =>
     await waitFor(() => existsSync(join(directory, 'server-listening')))
     assert.equal(existsSync(join(directory, 'worker-started')), false)
     await writeFile(join(directory, 'release-server'), '')
-    await waitFor(() => existsSync(join(directory, 'worker-started')) && log.includes('[twenty] server ready'))
+    await waitFor(() => log.includes('[twenty] server ready'))
+    async function request(path) {
+      const response = await new Promise((resolve, reject) => {
+        get({ socketPath: join(directory, 'public.sock'), path }, resolve).once('error', reject)
+      })
+      let body = ''
+      for await (const chunk of response) body += chunk
+      assert.equal(response.statusCode, 200, body)
+      assert.equal(body, 'CRM ready')
+    }
+    await request('/healthz')
+    assert.equal(existsSync(join(directory, 'worker-started')), false)
+    await request('/first-paint')
+    await waitFor(() => existsSync(join(directory, 'worker-started')))
     assert.equal(await readFile(join(directory, 'worker-started'), 'utf8'), 'true')
-    const response = await new Promise((resolve, reject) => {
-      get({ socketPath: join(directory, 'public.sock'), path: '/healthz' }, resolve).once('error', reject)
-    })
-    let body = ''
-    for await (const chunk of response) body += chunk
-    assert.equal(response.statusCode, 200, body)
-    assert.equal(body, 'CRM ready')
+    await request('/healthz')
     await writeFile(join(directory, 'release-worker'), '')
     await waitFor(() => log.includes('[twenty] worker ready'))
   } finally {
