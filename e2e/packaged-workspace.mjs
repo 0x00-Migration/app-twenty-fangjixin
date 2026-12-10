@@ -29,6 +29,7 @@ export async function withWorkspace(scenario) {
   let origin
   let child
   let exited
+  let startLogOffset
   let browser
   const firstPaintStatuses = new WeakMap()
   let passed = false
@@ -38,6 +39,7 @@ export async function withWorkspace(scenario) {
 
   async function start() {
     stopping = false
+    startLogOffset = (await log.stat()).size
     child = spawn(process.env.BUN_EXECUTABLE || 'bun', [
       '--preload', join(backend, 'acde-listen.js'), join(backend, 'server.js'),
     ], {
@@ -151,7 +153,13 @@ export async function withWorkspace(scenario) {
     const verifyFirstPaint = page => {
       if (firstPaintStatuses.get(page) !== 204) throw Error('The rendered record list did not notify the desktop supervisor')
     }
-    await scenario({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers, verifyFirstPaint })
+    async function verifyWorkspaceWarmup() {
+      const output = (await readFile(join(directory, 'backend.log'))).subarray(startLogOffset).toString()
+      if (!output.includes('[twenty] Workspace data source and schema document ready')) {
+        throw Error('The restarted single-workspace installation did not prewarm its cached workspace')
+      }
+    }
+    await scenario({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers, verifyFirstPaint, verifyWorkspaceWarmup })
   }
 
   try {

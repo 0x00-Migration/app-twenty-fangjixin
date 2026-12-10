@@ -207,7 +207,7 @@ async function verifyRound(fresh, { company, person, opportunity, field, value, 
   await savedCard.getByText(person, { exact: true }).waitFor()
 }
 
-test('five CRM flows run twice on the same workspace and survive two full restarts', t => withWorkspace(async ({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers, verifyFirstPaint }) => {
+test('five CRM flows run twice on the same workspace and survive two full restarts', t => withWorkspace(async ({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers, verifyFirstPaint, verifyWorkspaceWarmup }) => {
   await t.test('optional SDKs load on demand and their packaged drivers still work', verifyOptionalDrivers)
   const workspaceName = page.getByText('Harbor Workspace', { exact: true })
   await workspaceName.waitFor()
@@ -227,6 +227,24 @@ test('five CRM flows run twice on the same workspace and survive two full restar
   await t.test('column resizing, the column menu and header creation work across list switches', () => verifyListHeader(page))
   const workspace = async tab => (await graphql(tab, '/metadata', '{ currentWorkspace { id displayName } }')).currentWorkspace
   const first = await workspace(page)
+  await t.test('an empty table acknowledges its first paint on a direct visit', async () => {
+    await page.getByRole('link', named('Opportunities')).click()
+    await page.getByRole('link', named('All')).click()
+    const empty = tab => tab.getByText('Add your first Opportunity', { exact: true })
+    await empty(page).waitFor()
+    const direct = await page.context().newPage()
+    try {
+      const [response] = await Promise.all([
+        direct.waitForResponse(reply => new URL(reply.url()).pathname === '/healthz' &&
+          reply.request().headers()['x-twenty-first-view'] === 'painted'),
+        direct.goto(page.url()),
+        empty(direct).waitFor(),
+      ])
+      assert.equal(response.status(), 204)
+    } finally {
+      await direct.close()
+    }
+  })
   await exerciseRound(page, rounds[0])
   if (process.env.TWENTY_MEASURE_SWITCHES === '1' || process.env.CI === 'true') {
     await measureListSwitches(page, rounds[0])
@@ -234,6 +252,7 @@ test('five CRM flows run twice on the same workspace and survive two full restar
   }
   page = await restartAndLogin()
   await verifyRound(page, rounds[0])
+  await t.test('reopening one active workspace prewarms its data source and type document', verifyWorkspaceWarmup)
   const second = await createAnotherWorkspace()
   assert.notEqual((await workspace(second)).id, first.id)
   await second.getByRole('link', named('Companies')).click()

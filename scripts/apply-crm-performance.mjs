@@ -94,10 +94,10 @@ replace('a=ve(t()),o={};le(r)&&(o[r.name]=!0),le(n)&&(o[n.name]=!0);const{object
   'a=ve(t());const{objectMetadataItem:i}=Gt({objectNameSingular:Ge.NoteTarget})')
 replace('return{id:!0,...Object.fromEntries(a.map(c=>[c.metadata.fieldName,!0])),...o,position:!0,noteTargets:Cc({objectMetadataItem:i}),taskTargets:Cc({objectMetadataItem:s})}',
   'return I.useMemo(()=>{const o={};le(r)&&(o[r.name]=!0),le(n)&&(o[n.name]=!0);return{id:!0,...Object.fromEntries(a.map(c=>[c.metadata.fieldName,!0])),...o,position:!0,noteTargets:Cc({objectMetadataItem:i}),taskTargets:Cc({objectMetadataItem:s})}},[a,r,n,i,s])')
-// The table body mounts when the first result (including an empty list) is ready.
-function useNotifyFirstRecordPaint(scope) {
+// The parent renders either rows or an empty state once the view has loaded.
+function useNotifyFirstRecordPaint(scope, ready) {
   I.useEffect(() => {
-    if (firstRecordPaintReported || String(scope).includes('sign-up-mock-record-table-id') ||
+    if (!ready || firstRecordPaintReported || String(scope).includes('sign-up-mock-record-table-id') ||
         !location.pathname.startsWith('/objects/')) return
     let second
     const first = requestAnimationFrame(() => {
@@ -108,10 +108,10 @@ function useNotifyFirstRecordPaint(scope) {
       })
     })
     return () => { cancelAnimationFrame(first); if (second !== undefined) cancelAnimationFrame(second) }
-  }, [scope])
+  }, [scope, ready])
 }
-replace('CTa=()=>{const{tableRowIdsState:e}=hr(),t=ve(e);return q(Ve,',
-  'CTa=()=>{const{tableRowIdsState:e,scopeId:scope}=hr(),t=ve(e);useNotifyFirstRecordPaint(scope);return q(Ve,')
+replace('u=!l&&c.length===0&&tt.isNull(d);return tt.isNonEmptyString(n)?k(bAa,',
+  'u=!l&&c.length===0&&tt.isNull(d);useNotifyFirstRecordPaint(a,tt.isNonEmptyString(n)&&(!l||c.length>0));return tt.isNonEmptyString(n)?k(bAa,')
 replace('mht=({recordId:e,rowIndex:t,isPendingRow:n})=>q(ETa,',
   'mht=I.memo(({recordId:e,rowIndex:t,isPendingRow:n})=>q(ETa,')
 replace('k(eTa,{}),k(ob,{recordId:e})]}),CTa=', 'k(eTa,{}),k(ob,{recordId:e})]})),CTa=')
