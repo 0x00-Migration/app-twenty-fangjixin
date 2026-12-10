@@ -40,6 +40,9 @@ for (const name of ['sales-rules.cjs', 'sales-workbench.cjs']) {
     source: await readFile(new URL('../src/' + name, import.meta.url)), chunks: [],
   })
 }
+assets.set('src/workspace-warmup.cjs', {
+  source: await readFile(new URL('../src/workspace-warmup.cjs', import.meta.url)), chunks: [],
+})
 assets.set('front/assets/index-BqUDOfxQ.js', { source: Buffer.from(webEntry), chunks: [] })
 const logoPath = 'icons/android/android-launchericon-192-192.png'
 const logo = await readFile(new URL('../icon.png', import.meta.url))

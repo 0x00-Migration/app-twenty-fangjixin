@@ -270,6 +270,31 @@ async function graphql(page, endpoint, query, variables = {}) {
   return data
 }
 
+// Exercise the same metadata operation as the open panel and validate the two
+// edited currency totals before counting each request in the timing sample.
+async function measureForecast(page) {
+  const query = 'query SalesForecast($input:JSONObject!){salesWorkbench(feature:"forecast",input:$input)}'
+  async function request() {
+    const start = performance.now()
+    const { salesWorkbench } = await graphql(page, '/metadata', query, { input: { zone: 'UTC' } })
+    for (const [currency, weighted] of [['CNY', '65000'], ['USD', '325']]) {
+      assert.equal(salesWorkbench.groups.find(group => group.month === '2033-05' && group.currency === currency)?.weighted, weighted)
+    }
+    return Math.round(performance.now() - start)
+  }
+  await request()
+  for (const concurrency of [1, 3]) {
+    const samples = []
+    for (let count = 0; count < 18; count += concurrency) {
+      samples.push(...await Promise.all(Array.from({ length: concurrency }, request)))
+    }
+    samples.sort((a, b) => a - b)
+    console.log('Validated forecast requests in milliseconds', JSON.stringify({
+      concurrency, count: samples.length, p50: samples[8], p90: samples[16], max: samples.at(-1),
+    }))
+  }
+}
+
 test('CSV preview blocks a missing required number until corrected and preserves an explicit zero', () => withWorkspace(async ({ page }) => {
   const { objects } = await graphql(page, '/metadata',
     '{ objects(paging: { first: 100 }) { edges { node { id nameSingular } } } }')
@@ -479,6 +504,7 @@ test('sales workbench uses the same workspace after restart', async t => withWor
     await moveCard(page, 'Orchid Offshore')
     await cny.getByText('65000', { exact: true }).waitFor()
     await usd.getByText('325', { exact: true }).waitFor()
+    if (process.env.TWENTY_MEASURE_SWITCHES === '1' || process.env.CI === 'true') await measureForecast(page)
     await capture(page, 'weighted-forecast')
   })
 

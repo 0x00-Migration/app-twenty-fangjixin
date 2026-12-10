@@ -51,7 +51,7 @@ async function sources() {
     '.gitmodules', 'bun.lock', 'icon.png', 'licenses', 'patches',
     ...scripts.sort().map(name => 'scripts/' + name),
     ...['company-handoff.mjs', 'csv-import.mjs', 'sales-rules.cjs', 'sales-ui.mjs',
-      'sales-workbench.cjs', 'table-view-data.mjs'].map(name => 'src/' + name),
+      'sales-workbench.cjs', 'table-view-data.mjs', 'workspace-warmup.cjs'].map(name => 'src/' + name),
   ], false)
 }
 

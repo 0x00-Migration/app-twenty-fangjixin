@@ -136,8 +136,11 @@ export async function supervise({ runtime, entry, data, sockets, port }) {
       .update(await readFile(join(runtime, 'twenty.sha256'))).digest('hex')
     const migrated = await migrateIfNeeded(services.databaseUrl, revision, () => run('migrate', cwd, env))
     console.info(migrated ? '[twenty] schema migrations completed' : '[twenty] stored schema revision verified')
-    await Promise.all([run('server', cwd, env), run('worker', cwd, env)])
+    await run('server', cwd, env)
+    if (stopped) return
     ready = true
+    // The queue has its own readiness handshake. HTTP can serve the workspace while it loads.
+    await run('worker', cwd, env)
   } catch (error) {
     fail(error)
   }

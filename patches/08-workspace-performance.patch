@@ -1,0 +1,85 @@
+--- a/packages/twenty-server/src/main.ts
++++ b/packages/twenty-server/src/main.ts
+@@ -1,12 +1,16 @@
+ import { ValidationPipe } from '@nestjs/common';
+ import { NestFactory } from '@nestjs/core';
++import { getDataSourceToken } from '@nestjs/typeorm';
+ import { NestExpressApplication } from '@nestjs/platform-express';
+ 
+ import bytes from 'bytes';
+ import { useContainer } from 'class-validator';
++import { gql } from 'graphql-tag';
+ import { graphqlUploadExpress } from 'graphql-upload';
+ 
+ import { LoggerService } from 'src/engine/core-modules/logger/logger.service';
++import { TwentyORMGlobalManager } from 'src/engine/twenty-orm/twenty-orm-global.manager';
++import { WorkspaceCacheStorageService } from 'src/engine/workspace-cache-storage/workspace-cache-storage.service';
+ import { ApplyCorsToExceptions } from 'src/utils/apply-cors-to-exceptions';
+ 
+ import { AppModule } from './app.module';
+@@ -57,6 +61,14 @@
+ 
+   await app.listen(process.env.TWENTY_HTTP_SOCKET ?? Number(process.env.PORT ?? 3000));
+   process.send?.({ type: 'ready' });
++  const prepareWorkspace = async () => {
++    const { warmWorkspace } = require('./workspace-warmup.cjs');
++    if (await warmWorkspace(app.get(getDataSourceToken('core')), app.get(TwentyORMGlobalManager),
++      app.get(WorkspaceCacheStorageService), gql)) {
++      console.info('[twenty] Workspace data source and schema document ready');
++    }
++  };
++  void prepareWorkspace().catch(() => console.warn('[twenty] Workspace will initialize on demand'));
+ };
+ 
+ bootstrap();
+--- a/packages/twenty-server/src/engine/core-modules/auth/token/services/token.service.ts
++++ b/packages/twenty-server/src/engine/core-modules/auth/token/services/token.service.ts
+@@ -49,6 +49,8 @@
+ 
+ @Injectable()
+ export class TokenService {
++  private readonly requestAuth = new WeakMap<Request, { token: string; result: Promise<AuthContext> }>();
++
+   constructor(
+     private readonly jwtWrapperService: JwtWrapperService,
+     private readonly jwtStrategy: JwtAuthStrategy,
+@@ -305,6 +307,17 @@
+         AuthExceptionCode.FORBIDDEN_EXCEPTION,
+       );
+     }
++    const previous = this.requestAuth.get(request);
++    if (previous?.token === token) return previous.result;
++    const result = this.validateBearerToken(token).catch((error) => {
++      if (this.requestAuth.get(request)?.result === result) this.requestAuth.delete(request);
++      throw error;
++    });
++    this.requestAuth.set(request, { token, result });
++    return result;
++  }
++
++  private async validateBearerToken(token: string): Promise<AuthContext> {
+     const decoded = await this.verifyJwt(
+       token,
+       this.environmentService.get('ACCESS_TOKEN_SECRET'),
+--- a/packages/twenty-server/src/engine/api/graphql/workspace-schema.factory.ts
++++ b/packages/twenty-server/src/engine/api/graphql/workspace-schema.factory.ts
+@@ -80,15 +80,10 @@
+     );
+ 
+     // Get typeDefs from cache
+-    let typeDefs = await this.workspaceCacheStorageService.getGraphQLTypeDefs(
+-      authContext.workspace.id,
+-      currentCacheVersion,
+-    );
+-    let usedScalarNames =
+-      await this.workspaceCacheStorageService.getGraphQLUsedScalarNames(
+-        authContext.workspace.id,
+-        currentCacheVersion,
+-      );
++    let [typeDefs, usedScalarNames] = await Promise.all([
++      this.workspaceCacheStorageService.getGraphQLTypeDefs(authContext.workspace.id, currentCacheVersion),
++      this.workspaceCacheStorageService.getGraphQLUsedScalarNames(authContext.workspace.id, currentCacheVersion),
++    ]);
+ 
+     // If typeDefs are not cached, generate them
+     if (!typeDefs || !usedScalarNames) {
