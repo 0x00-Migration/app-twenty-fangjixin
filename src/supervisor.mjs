@@ -30,6 +30,8 @@ export async function supervise({ runtime, entry, data, sockets, port }) {
   let ready = false
   let failed = false
   let shutdown
+  let releaseWorker
+  const firstView = new Promise(resolve => { releaseWorker = resolve })
   const startupSocket = join(sockets, 'boot.sock')
   const statusServer = createHttpServer((req, res) => {
     const html = req.method === 'GET' && (req.headers.accept || '').includes('text/html')
@@ -56,6 +58,7 @@ export async function supervise({ runtime, entry, data, sockets, port }) {
   function stop() {
     if (shutdown) return shutdown
     stopped = true
+    releaseWorker()
     ready = false
     http.close()
     statusServer.close()
@@ -81,8 +84,9 @@ export async function supervise({ runtime, entry, data, sockets, port }) {
     children.add(child)
     return new Promise((resolve, reject) => {
       let acknowledged = false
-      child.once('message', message => {
-        if (message?.type === 'ready') {
+      child.on('message', message => {
+        if (mode === 'server' && message?.type === 'foreground-ready') releaseWorker()
+        if (!acknowledged && message?.type === 'ready') {
           acknowledged = true
           console.info('[twenty] ' + mode + ' ready')
           resolve()
@@ -136,8 +140,15 @@ export async function supervise({ runtime, entry, data, sockets, port }) {
       .update(await readFile(join(runtime, 'twenty.sha256'))).digest('hex')
     const migrated = await migrateIfNeeded(services.databaseUrl, revision, () => run('migrate', cwd, env))
     console.info(migrated ? '[twenty] schema migrations completed' : '[twenty] stored schema revision verified')
-    await Promise.all([run('server', cwd, env), run('worker', cwd, env)])
+    await run('server', cwd, env)
+    if (stopped) return
     ready = true
+    // A headless client, another landing page or an unattended launch still starts the queue.
+    const deadline = setTimeout(releaseWorker, 15000)
+    await firstView
+    clearTimeout(deadline)
+    if (stopped) return
+    await run('worker', cwd, env)
   } catch (error) {
     fail(error)
   }

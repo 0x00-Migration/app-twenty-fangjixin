@@ -100,7 +100,8 @@ function moneyMicros(raw) {
 function forecast(records, weights, timeZone) {
   const dates = new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
   const groups = new Map(), issues = []
-  for (const { id, name, stage, closeDate, amount } of records) {
+  for (const record of records) {
+    const { id, name, stage, closeDate, amount = record } = record
     if (closedStages.has(stage)) continue
     const time = closeDate == null ? NaN : Date.parse(closeDate)
     const month = !Number.isFinite(time) ? null : (typeof closeDate === 'string' && closeDate.length === 10

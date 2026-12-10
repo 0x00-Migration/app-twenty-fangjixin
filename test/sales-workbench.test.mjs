@@ -72,3 +72,10 @@ test('a saved stage probability follows the original option through a rename', (
   const saved = { version:1,value:sales.packWeights(original,{ REVIEW:47 }) }
   assert.deepEqual(sales.configuredWeights([{ id:'stage-one',value:'TECH' },{id:'second',value:'REVIEW'}], saved), { TECH:47 })
 })
+
+test('forecast accepts PostgreSQL amount columns with full micro-unit precision', () => {
+  const common = { id: 'deal', name: 'Invoice', stage: 'NEW', closeDate: '2036-03-01' }
+  const amount = { amountMicros: '9007199254740993', currencyCode: 'USD' }
+  const expected = sales.forecast([{ ...common, amount }], { NEW: 65 }, 'UTC')
+  assert.deepEqual(sales.forecast([{ ...common, ...amount }], { NEW: 65 }, 'UTC'), expected)
+})

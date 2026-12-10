@@ -207,7 +207,7 @@ async function verifyRound(fresh, { company, person, opportunity, field, value, 
   await savedCard.getByText(person, { exact: true }).waitFor()
 }
 
-test('five CRM flows run twice on the same workspace and survive two full restarts', t => withWorkspace(async ({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers }) => {
+test('five CRM flows run twice on the same workspace and survive two full restarts', t => withWorkspace(async ({ page, restartAndLogin, createAnotherWorkspace, verifyOptionalDrivers, verifyFirstPaint, verifyWorkspaceWarmup }) => {
   await t.test('optional SDKs load on demand and their packaged drivers still work', verifyOptionalDrivers)
   const workspaceName = page.getByText('Harbor Workspace', { exact: true })
   await workspaceName.waitFor()
@@ -227,12 +227,32 @@ test('five CRM flows run twice on the same workspace and survive two full restar
   await t.test('column resizing, the column menu and header creation work across list switches', () => verifyListHeader(page))
   const workspace = async tab => (await graphql(tab, '/metadata', '{ currentWorkspace { id displayName } }')).currentWorkspace
   const first = await workspace(page)
+  await t.test('an empty table acknowledges its first paint on a direct visit', async () => {
+    await page.getByRole('link', named('Opportunities')).click()
+    await page.getByRole('link', named('All')).click()
+    const empty = tab => tab.getByText('Add your first Opportunity', { exact: true })
+    await empty(page).waitFor()
+    const direct = await page.context().newPage()
+    try {
+      const [response] = await Promise.all([
+        direct.waitForResponse(reply => new URL(reply.url()).pathname === '/healthz' &&
+          reply.request().headers()['x-twenty-first-view'] === 'painted'),
+        direct.goto(page.url()),
+        empty(direct).waitFor(),
+      ])
+      assert.equal(response.status(), 204)
+    } finally {
+      await direct.close()
+    }
+  })
   await exerciseRound(page, rounds[0])
   if (process.env.TWENTY_MEASURE_SWITCHES === '1' || process.env.CI === 'true') {
     await measureListSwitches(page, rounds[0])
+    verifyFirstPaint(page)
   }
   page = await restartAndLogin()
   await verifyRound(page, rounds[0])
+  await t.test('reopening one active workspace prewarms its data source and type document', verifyWorkspaceWarmup)
   const second = await createAnotherWorkspace()
   assert.notEqual((await workspace(second)).id, first.id)
   await second.getByRole('link', named('Companies')).click()
@@ -268,6 +288,31 @@ async function graphql(page, endpoint, query, variables = {}) {
   const { data, errors } = await response.json()
   assert.equal(errors, undefined, errors?.map(error => error.message).join('\n'))
   return data
+}
+
+// Exercise the same metadata operation as the open panel and validate the two
+// edited currency totals before counting each request in the timing sample.
+async function measureForecast(page) {
+  const query = 'query SalesForecast($input:JSONObject!){salesWorkbench(feature:"forecast",input:$input)}'
+  async function request() {
+    const start = performance.now()
+    const { salesWorkbench } = await graphql(page, '/metadata', query, { input: { zone: 'UTC' } })
+    for (const [currency, weighted] of [['CNY', '65000'], ['USD', '325']]) {
+      assert.equal(salesWorkbench.groups.find(group => group.month === '2033-05' && group.currency === currency)?.weighted, weighted)
+    }
+    return Math.round(performance.now() - start)
+  }
+  await request()
+  for (const concurrency of [1, 3]) {
+    const samples = []
+    for (let count = 0; count < 18; count += concurrency) {
+      samples.push(...await Promise.all(Array.from({ length: concurrency }, request)))
+    }
+    samples.sort((a, b) => a - b)
+    console.log('Validated forecast requests in milliseconds', JSON.stringify({
+      concurrency, count: samples.length, p50: samples[8], p90: samples[16], max: samples.at(-1),
+    }))
+  }
 }
 
 test('CSV preview blocks a missing required number until corrected and preserves an explicit zero', () => withWorkspace(async ({ page }) => {
@@ -479,6 +524,7 @@ test('sales workbench uses the same workspace after restart', async t => withWor
     await moveCard(page, 'Orchid Offshore')
     await cny.getByText('65000', { exact: true }).waitFor()
     await usd.getByText('325', { exact: true }).waitFor()
+    if (process.env.TWENTY_MEASURE_SWITCHES === '1' || process.env.CI === 'true') await measureForecast(page)
     await capture(page, 'weighted-forecast')
   })
 

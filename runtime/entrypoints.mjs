@@ -6,10 +6,14 @@ Object.defineProperty(exports, "__esModule", {
 });
 const _common = require("@nestjs/common");
 const _core = require("@nestjs/core");
+const _typeorm = require("@nestjs/typeorm");
 const _bytes = /*#__PURE__*/ _interop_require_default(require("bytes"));
 const _classvalidator = require("class-validator");
+const _graphqltag = require("graphql-tag");
 const _graphqlupload = require("graphql-upload");
 const _loggerservice = require("./engine/core-modules/logger/logger.service");
+const _twentyormglobalmanager = require("./engine/twenty-orm/twenty-orm-global.manager");
+const _workspacecachestorageservice = require("./engine/workspace-cache-storage/workspace-cache-storage.service");
 const _applycorstoexceptions = require("./utils/apply-cors-to-exceptions");
 const _appmodule = require("./app.module");
 require("./instrument");
@@ -53,10 +57,28 @@ const bootstrap = async ()=>{
         maxFieldSize: (0, _bytes.default)(_settings.settings.storage.maxFileSize),
         maxFiles: 10
     }));
+    let reportedFirstView = false;
+    app.use('/healthz', (req, res, next)=>{
+        if (req.method !== 'HEAD' || req.get('X-Twenty-First-View') !== 'painted') return next();
+        if (!reportedFirstView) {
+            reportedFirstView = true;
+            process.send?.({
+                type: 'foreground-ready'
+            });
+        }
+        res.sendStatus(204);
+    });
     await app.listen(process.env.TWENTY_HTTP_SOCKET ?? Number(process.env.PORT ?? 3000));
     process.send?.({
         type: 'ready'
     });
+    const prepareWorkspace = async ()=>{
+        const { warmWorkspace } = require('./workspace-warmup.cjs');
+        if (await warmWorkspace(app.get((0, _typeorm.getDataSourceToken)('core')), app.get(_twentyormglobalmanager.TwentyORMGlobalManager), app.get(_workspacecachestorageservice.WorkspaceCacheStorageService), _graphqltag.gql)) {
+            console.info('[twenty] Workspace data source and schema document ready');
+        }
+    };
+    void prepareWorkspace().catch(()=>console.warn('[twenty] Workspace will initialize on demand'));
 };
 bootstrap();
 

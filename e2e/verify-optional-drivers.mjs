@@ -3,6 +3,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
+import cache from './verify-schema-cache.cjs'
+import auth from './verify-request-auth.cjs'
+
 const [server, directory] = process.argv.slice(2)
 const load = createRequire(join(server, 'package.json'))
 const modules = './dist/src/modules/'
@@ -28,3 +31,6 @@ await mkdir(join(directory, 'src'))
 await writeFile(join(directory, 'src/index.ts'), 'export const count: number = 3')
 compileTypescript(directory)
 assert.match(await readFile(join(directory, 'dist/src/index.js'), 'utf8'), /exports\.count = 3/)
+
+await cache.verifySchemaCache(server)
+await auth.verifyRequestAuth(server)

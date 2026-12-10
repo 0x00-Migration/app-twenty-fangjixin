@@ -12,6 +12,7 @@ node /project/scripts/apply-sales-workbench.mjs "$base/dist/front/assets"
 node /project/scripts/apply-signin-scope.mjs "$base/dist/front/assets"
 node /project/scripts/apply-workspace-logo.mjs "$base/dist/front"
 node /project/scripts/apply-record-table.mjs "$base/dist/front/assets"
+node /project/scripts/apply-crm-performance.mjs /app
 cp "$base/dist/front/index.html" "$base/dist/front/twenty-shell.html"
 cd /app
 for format in cjs esm; do
@@ -32,6 +33,7 @@ mkdir -p "$sharp/vendor/8.14.5/linux-x64"
 tar -xf /stage/libvips.tar -C "$sharp/vendor/8.14.5/linux-x64"
 tar -xzf /stage/sharp-linux.tgz -C "$sharp"
 cp -R /stage/overrides/. "$base/dist/src/"
+cp /project/src/workspace-warmup.cjs "$base/dist/src/"
 cp /project/src/sales-rules.cjs /project/src/sales-workbench.cjs "$base/dist/src/engine/core-modules/workspace/"
 rm "$base/dist/src/main.js" "$base/dist/src/queue-worker/queue-worker.js"
 printf '%s\n' 'window._env_ = { REACT_APP_SERVER_BASE_URL: window.location.origin };' > "$base/dist/front/env-config.js"
