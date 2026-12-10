@@ -4,8 +4,7 @@
   "id": "twenty",
   "label": "Twenty",
   "icon": "team",
-  "entry": "/",
-  "public": "runtime/web",
+  "framework": "script",
   "backend": {
     "entry": "server.ts",
     "port": 3000,

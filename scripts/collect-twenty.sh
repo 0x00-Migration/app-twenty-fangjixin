@@ -12,6 +12,7 @@ node /project/scripts/apply-sales-workbench.mjs "$base/dist/front/assets"
 node /project/scripts/apply-signin-scope.mjs "$base/dist/front/assets"
 node /project/scripts/apply-workspace-logo.mjs "$base/dist/front"
 node /project/scripts/apply-record-table.mjs "$base/dist/front/assets"
+cp "$base/dist/front/index.html" "$base/dist/front/twenty-shell.html"
 cd /app
 for format in cjs esm; do
   cp "/stage/node_modules/@whatwg-node/server/$format/utils.js" "node_modules/@whatwg-node/server/$format/utils.js"

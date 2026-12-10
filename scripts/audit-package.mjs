@@ -4,10 +4,13 @@ import { createReadStream } from 'node:fs'
 import { access, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { t as list } from 'tar'
+import { startupPage } from '../src/startup-page.mjs'
 
 const pkg = resolve(process.argv[2] || '.acde')
 const manifest = JSON.parse(await readFile(join(pkg, 'package.json'), 'utf8'))
 const app = manifest.acde.apps.find(app => app.id === 'twenty')
+assert.equal(app?.entry, '/app/twenty/index.html')
+assert.equal(await readFile(join(pkg, 'web/index.html'), 'utf8'), startupPage)
 assert.equal(app?.backend?.entry, '/app/twenty/backend/server.js')
 assert.equal(app.icon, 'team', 'The November Dopame launcher needs its built-in team icon')
 const backend = join(pkg, 'backend')
@@ -22,6 +25,10 @@ assert.ok(webEntry.includes('from "./dopame-sales-ui.js"'), 'The packaged CRM mu
 assert.ok(webEntry.includes('n="sign-up-mock-record-table-id",r="companies-mock";return k(Of.Provider,'),
   'The sign-in preview must supply its own list context on a cold authenticated deep link')
 const assets = new Map()
+const shell = await readFile(join(pkg, 'web/twenty-shell.html'))
+assert.ok(shell.includes('id="root"'), 'The packaged page must be the upstream CRM shell')
+assets.set('front/index.html', { source: shell, chunks: [] })
+assets.set('front/twenty-shell.html', { source: shell, chunks: [] })
 for (const name of ['csv-import', 'company-handoff', 'sales-ui']) {
   const path = 'assets/dopame-' + name + '.js'
   const source = await readFile(new URL('../src/' + name + '.mjs', import.meta.url))

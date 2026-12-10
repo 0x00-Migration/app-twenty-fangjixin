@@ -1,6 +1,8 @@
 node_modules/
 .acde/
 /runtime/
+/build/
 .build/
+/.cache/
 dist/
 /packaging/Install Twenty in VM.applescript
