@@ -13,7 +13,7 @@ Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。�
 | 构建来源与第三方依赖 | [原项目](#原项目)及[服务](#服务) | 固定上游提交、AGPL 许可证，PostgreSQL 和 Redis 均随包 |
 | 总管加分 | [总管](#总管) | 已加语义的控件、实际验证范围和已声明的 actions 数量 |
 
-本项目使用比赛指定的 **acdev 1.2.3**。本次设备复核使用 **2026-12-03 12:53:13 UTC** 的官方 x86_64 稳定镜像。11 月 22 日的记录保留作历史对照。主办方依据截止时组织仓库的 `main` 重新打包。评测 Agent 在干净的 Dopame OS 上按清单实际操作，再由两位工程师复核。通过核心验收后，新增功能按本 README 逐项核对。[赛事验收安排](https://0x00.community/zh-CN/events/star-hunter/) · [选手指南](https://0x00.community/zh-CN/events/star-hunter/guide/) · [Twenty 核心清单与加分规则](https://0x00.community/zh-CN/events/star-hunter/projects/#sh-019)
+比赛评审和本仓库 CI 使用 **acdev 1.2.3-ces.7**。下文的设备复核使用 **2026-12-03 12:53:13 UTC** 的官方 x86_64 稳定镜像，机内版本为 **1.2.3**。11 月 22 日的记录保留作历史对照。主办方依据截止时组织仓库的 `main` 重新打包。评测 Agent 在干净的 Dopame OS 上按清单实际操作，再由两位工程师复核。通过核心验收后，新增功能按本 README 逐项核对。[主办方的 CES 版本说明](https://github.com/0x00-Migration/app-twenty-fangjixin/pull/11) · [赛事验收安排](https://0x00.community/zh-CN/events/star-hunter/) · [选手指南](https://0x00.community/zh-CN/events/star-hunter/guide/) · [Twenty 核心清单与加分规则](https://0x00.community/zh-CN/events/star-hunter/projects/#sh-019)
 
 <a id="install"></a>
 
@@ -83,7 +83,7 @@ Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。�
 
 重建所需工具和命令见下文。[构建与复核](#build-check)
 
-发行目标为 Linux x86_64。最终用户使用随包服务，执行构建的机器需要 Docker。原生依赖的校验值在 `scripts/prepare-native.mjs`、`scripts/prepare-graphql.mjs` 和 `scripts/prepare-twenty.mjs` 中。PostgreSQL、pg_graphql、Redis 和依赖的许可证一并分发。
+发行目标为 Linux x86_64。PostgreSQL、pg_graphql、Redis、Twenty 和各自的许可证随应用分发。普通构建使用仓库中已校验的运行材料。维护者更新原生依赖时，可在 `scripts/prepare-native.mjs`、`scripts/prepare-graphql.mjs` 和 `scripts/prepare-twenty.mjs` 中核对上游版本及校验值。
 
 <a id="core-check"></a>
 
@@ -214,27 +214,33 @@ Companies、People、Opportunities 和 Settings 可通过文字链接进入。�
 
 ## 构建与复核
 
-在 Linux x86_64 或 Rancher Desktop 的 Linux x86_64 构建环境运行。构建工具为 Bun 1.4.5、Node.js 22 或更新版本、acdev 1.2.3、Docker、Git、curl、patch、make、C 编译器、tar 和 dpkg-deb。生成系统包还使用 makepkg、pacman、fakeroot、bsdtar、file 和 zstd。首次下载构建材料需要网络。
+**从源码生成应用包只需 acdev 和 Bun。** 比赛工作流使用 `acdev 1.2.3-ces.7` 和 Bun 1.4.5。下载并解压仓库，或正常克隆后，在项目目录运行下面这一条命令即可生成 `.acde/`。首次构建在 Bun 缓存为空时需要联网安装锁文件中的 JavaScript 依赖。
 
 ```sh
-git submodule update --init upstream
-bun install --frozen-lockfile
-bun run prepare:runtime
-bun run test
-acdev check --platform linux
 acdev build
-node scripts/audit-package.mjs
+```
+
+构建会校验仓库里的 Twenty 归档 `runtime/twenty.tar.gz` 和服务归档 `vendor/native-linux-x64.tar.gz`，解出网页、PostgreSQL、pg_graphql 与 Redis 并装入包中。打开成品时，这些服务由应用自动启动，可在断网的 Dopame 设备上使用。归档来自从固定上游源码和镜像重建、通过 Chromium 与 Dopame 原生窗口验收的版本。[运行材料的构建与验收](https://github.com/0x00-Migration/app-twenty-fangjixin/actions/runs/48516764198)
+
+**更新上游材料时**，运行 `bun run rebuild:runtime` 可重新生成这些归档和校验文件。这一步需要 Git、Node.js 22 或更新版本、能运行 Linux x86_64 容器的 Docker、curl、patch 和 tar。修改影响归档的补丁或源文件后，下一次 `acdev build` 也会自动走源码重建。一起提交新归档和校验文件后，其他人仍可直接用一条命令构建。
+
+构建后可选做下面的复核和离线制包。服务测试和系统制包在 Linux x86_64 上运行。生成系统包还需要 makepkg、pacman、fakeroot、bsdtar、file 和 zstd。
+
+```sh
+acdev check --platform linux
+bun run test
+bun scripts/audit-package.mjs
 bun run package:linux
 bun run package:user
 bun run package:dopame
 ```
 
-服务测试要以普通用户运行，因为 PostgreSQL 的 initdb 要求数据目录归普通用户所有。CI 从子模块和锁文件重建应用，运行服务测试、官方检查、构建和包审计。审计逐项检查 Linux 程序、同文件启动入口和许可证，比对归档校验和与前后端资源，并拒绝归档中出现 `ee/`、`enterprise/` 或 `enterprise-edition/` 目录。[构建与测试工作流](.github/workflows/check.yml) · [安装包审计](scripts/audit-package.mjs)
+服务测试要以普通用户运行，因为 PostgreSQL 的 initdb 要求数据目录归普通用户所有。CI 会另取一份干净源码，只给它 acdev、Bun 和基本 shell 工具，连续构建两次并审计成品。包审计逐项检查 Linux 程序、同文件启动入口和许可证，比对归档校验和与前后端资源，并拒绝归档中出现 `ee/`、`enterprise/` 或 `enterprise-edition/` 目录。[干净构建用例](test/clean-build.test.mjs) · [构建与测试工作流](.github/workflows/check.yml) · [安装包审计](scripts/audit-package.mjs)
 
 <details>
 <summary>历史兼容性测试 · acdev 2.0.7</summary>
 
-12 月 3 日，在独立临时目录测试了含交接清单的旧版代码。2.0.7 自带的 acde 可在没有 Bun 和 Node 的 PATH 中构建官方后端示例。Twenty 通过了平台检查，构建先停在 PostgreSQL 的符号链接，再在测试副本中停在 Twenty 对 `node:module` 的导入。本项目提交和复核使用 1.2.3。[官方 2.0 变更说明](https://github.com/0x00-Community/acdev/blob/v2.0.7/README.zh-CN.md)
+12 月 3 日，在独立临时目录测试了含交接清单的旧版代码。2.0.7 自带的 acde 可在没有 Bun 和 Node 的 PATH 中构建官方后端示例。Twenty 通过了平台检查，构建先停在 PostgreSQL 的符号链接，再在测试副本中停在 Twenty 对 `node:module` 的导入。当次设备复核使用 1.2.3。[官方 2.0 变更说明](https://github.com/0x00-Community/acdev/blob/v2.0.7/README.zh-CN.md)
 
 </details>
 

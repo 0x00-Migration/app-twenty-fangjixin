@@ -6,6 +6,7 @@ import { dirname, join, posix } from 'node:path'
 import { brotliDecompressSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { transform } from '@swc/core'
+import { startupPage } from '../src/startup-page.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const upstream = join(root, 'upstream')
@@ -35,9 +36,10 @@ const git = (...args) => execFileSync('git', ['-C', upstream, ...args], { encodi
 if (git('rev-parse', 'HEAD') !== revision || git('status', '--porcelain', '--untracked-files=no')) {
   throw new Error('Initialize the clean, pinned Twenty v0.31.3 submodule before building.')
 }
-await mkdir(join(root, '.build'), { recursive: true })
+const scratch = join(root, '.cache')
+await mkdir(scratch, { recursive: true })
 await mkdir(output, { recursive: true })
-const stage = await mkdtemp(join(root, '.build', 'twenty-'))
+const stage = await mkdtemp(join(scratch, 'twenty-'))
 try {
   for (const name of files) {
     const path = join(server, 'src', name + '.ts')
@@ -88,7 +90,7 @@ try {
     ['sharp-linux.tgz', 'https://github.com/lovell/sharp/releases/download/v0.32.6/sharp-v0.32.6-napi-v7-linux-x64.tar.gz', '994679b5089fee0608f94f1b5f6f75a0dcc79a64f3a929d147503e8d0e91dd2f'],
     ['libvips-linux.tar.br', 'https://github.com/lovell/sharp-libvips/releases/download/v8.14.5/libvips-8.14.5-linux-x64.tar.br', '11959c03864960f812d861bf7291020540a49fafd2c746b7a3228d9f2bd2200d'],
   ]
-  const cache = join(root, '.build/cache')
+  const cache = process.env.TWENTY_DOWNLOAD_CACHE || join(scratch, 'downloads')
   await mkdir(cache, { recursive: true })
   for (const [name, url, digest] of binaries) {
     const path = join(cache, name)
@@ -105,14 +107,14 @@ try {
   const web = join(stage, 'web')
   await mkdir(web)
   execFileSync('tar', ['-xzf', archive, '-C', web, '--strip-components=4', server + '/dist/front'])
-  await rm(join(web, 'index.html'))
+  await writeFile(join(web, 'index.html'), startupPage)
   const hash = createHash('sha256')
   for await (const chunk of createReadStream(archive)) hash.update(chunk)
   await writeFile(join(stage, 'twenty.sha256'), hash.digest('hex') + '\n')
   for (const name of ['twenty.tar.gz', 'entrypoints.mjs', 'twenty.sha256']) {
     await rename(join(stage, name), join(output, name))
   }
-  const oldWeb = join(output, 'web')
+  const oldWeb = join(root, 'build')
   if (existsSync(oldWeb)) await rename(oldWeb, join(stage, 'previous-web'))
   await rename(web, oldWeb)
 } finally {

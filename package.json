@@ -5,10 +5,11 @@
   "scripts": {
     "prepare:native": "node scripts/prepare-native.mjs",
     "prepare:twenty": "node scripts/prepare-twenty.mjs",
-    "prepare:runtime": "bun run prepare:native && bun run prepare:twenty",
+    "prepare:runtime": "NODE_ENV=development bun install --frozen-lockfile && bun scripts/bundled-runtime.mjs",
+    "rebuild:runtime": "sh scripts/prepare-runtime.sh",
     "dev": "acdev dev",
     "check": "acdev check --platform linux",
-    "build": "acdev build",
+    "build": "bun run prepare:runtime",
     "package:linux": "sh scripts/package-linux.sh",
     "package:user": "sh scripts/package-user.sh",
     "package:dopame": "sh scripts/package-dopame.sh",
