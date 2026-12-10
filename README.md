@@ -83,7 +83,7 @@ Twenty 让销售团队在 Dopame OS 本地管理公司、联系人和商机。�
 
 重建所需工具和命令见下文。[构建与复核](#build-check)
 
-发行目标为 Linux x86_64。最终用户使用随包服务，执行构建的机器需要 Docker。原生依赖的校验值在 `scripts/prepare-native.mjs`、`scripts/prepare-graphql.mjs` 和 `scripts/prepare-twenty.mjs` 中。PostgreSQL、pg_graphql、Redis 和依赖的许可证一并分发。
+发行目标为 Linux x86_64。PostgreSQL、pg_graphql、Redis、Twenty 和各自的许可证随应用分发。普通构建使用仓库中已校验的运行材料。维护者更新原生依赖时，可在 `scripts/prepare-native.mjs`、`scripts/prepare-graphql.mjs` 和 `scripts/prepare-twenty.mjs` 中核对上游版本及校验值。
 
 <a id="core-check"></a>
 
@@ -214,24 +214,28 @@ Companies、People、Opportunities 和 Settings 可通过文字链接进入。�
 
 ## 构建与复核
 
-从干净的 Git 检出目录运行下面这一条命令即可生成 `.acde/`。比赛工作流使用 `acdev 1.2.3-ces.7` 和 Bun 1.4.5。构建机需要 Node.js 22 或更新版本、能运行 Linux x86_64 容器的 Docker、Git、curl、patch 和 tar，首次构建会联网下载固定版本的上游材料。目标设备打开成品时，PostgreSQL、Redis 和 Twenty 均从包内启动。
+**从源码生成应用包只需 acdev 和 Bun。** 比赛工作流使用 `acdev 1.2.3-ces.7` 和 Bun 1.4.5。下载并解压仓库，或正常克隆后，在项目目录运行下面这一条命令即可生成 `.acde/`。首次构建在 Bun 缓存为空时需要联网安装锁文件中的 JavaScript 依赖。
 
 ```sh
 acdev build
 ```
 
-`acdev` 会安装项目依赖、调用构建脚本初始化固定的 Twenty 子模块、生成 Linux 服务和网页，再打包前后端。构建完成后可复核成品或生成离线安装包。以下服务测试和系统制包命令在 Linux x86_64 上运行，生成系统包还需要 makepkg、pacman、fakeroot、bsdtar、file 和 zstd。
+构建会校验仓库里的 Twenty 归档 `runtime/twenty.tar.gz` 和服务归档 `vendor/native-linux-x64.tar.gz`，解出网页、PostgreSQL、pg_graphql 与 Redis 并装入包中。打开成品时，这些服务由应用自动启动，可在断网的 Dopame 设备上使用。归档来自从固定上游源码和镜像重建、通过 Chromium 与 Dopame 原生窗口验收的版本。[运行材料的构建与验收](https://github.com/0x00-Migration/app-twenty-fangjixin/actions/runs/48516764198)
+
+**更新上游材料时**，运行 `bun run rebuild:runtime` 可重新生成这些归档和校验文件。这一步需要 Git、Node.js 22 或更新版本、能运行 Linux x86_64 容器的 Docker、curl、patch 和 tar。修改影响归档的补丁或源文件后，下一次 `acdev build` 也会自动走源码重建。一起提交新归档和校验文件后，其他人仍可直接用一条命令构建。
+
+构建后可选做下面的复核和离线制包。服务测试和系统制包在 Linux x86_64 上运行。生成系统包还需要 makepkg、pacman、fakeroot、bsdtar、file 和 zstd。
 
 ```sh
 acdev check --platform linux
 bun run test
-node scripts/audit-package.mjs
+bun scripts/audit-package.mjs
 bun run package:linux
 bun run package:user
 bun run package:dopame
 ```
 
-服务测试要以普通用户运行，因为 PostgreSQL 的 initdb 要求数据目录归普通用户所有。CI 从子模块和锁文件重建应用，运行服务测试、官方检查、构建和包审计。审计逐项检查 Linux 程序、同文件启动入口和许可证，比对归档校验和与前后端资源，并拒绝归档中出现 `ee/`、`enterprise/` 或 `enterprise-edition/` 目录。[构建与测试工作流](.github/workflows/check.yml) · [安装包审计](scripts/audit-package.mjs)
+服务测试要以普通用户运行，因为 PostgreSQL 的 initdb 要求数据目录归普通用户所有。CI 会另取一份干净源码，只给它 acdev、Bun 和基本 shell 工具，连续构建两次并审计成品。包审计逐项检查 Linux 程序、同文件启动入口和许可证，比对归档校验和与前后端资源，并拒绝归档中出现 `ee/`、`enterprise/` 或 `enterprise-edition/` 目录。[干净构建用例](test/clean-build.test.mjs) · [构建与测试工作流](.github/workflows/check.yml) · [安装包审计](scripts/audit-package.mjs)
 
 <details>
 <summary>历史兼容性测试 · acdev 2.0.7</summary>

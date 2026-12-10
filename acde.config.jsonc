@@ -6,7 +6,7 @@
   "icon": "team",
   "framework": "script",
   "backend": {
-    "entry": "server.ts",
+    "entry": "dopame-server.mjs",
     "port": 3000,
     "files": ["runtime/native", "runtime/twenty.tar.gz", "runtime/twenty.sha256", "LICENSE"]
   },

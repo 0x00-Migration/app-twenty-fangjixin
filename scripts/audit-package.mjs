@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
+import { createReadStream, existsSync } from 'node:fs'
 import { access, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { t as list } from 'tar'
@@ -55,7 +55,10 @@ for (const bin of ['postgres/bin/postgres', 'postgres/bin/initdb', 'redis/redis-
   assert.equal(elf.readUInt32BE(), 0x7f454c46, bin)
   assert.equal(elf.readUInt16LE(18), 62, bin + ' must run on x86_64')
 }
-assert.equal(await readFile(join(backend, 'LICENSE'), 'utf8'), await readFile('upstream/LICENSE', 'utf8'))
+const license = await readFile(new URL('../LICENSE', import.meta.url), 'utf8')
+assert.equal(await readFile(join(backend, 'LICENSE'), 'utf8'), license)
+const upstreamLicense = new URL('../upstream/LICENSE', import.meta.url)
+if (existsSync(upstreamLicense)) assert.equal(await readFile(upstreamLicense, 'utf8'), license)
 const archive = join(backend, 'runtime/twenty.tar.gz')
 const hash = createHash('sha256')
 for await (const buffer of createReadStream(archive)) hash.update(buffer)

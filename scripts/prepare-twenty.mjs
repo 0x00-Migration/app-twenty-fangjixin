@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { createReadStream, existsSync } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, posix } from 'node:path'
 import { brotliDecompressSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
@@ -33,40 +33,10 @@ const files = [...api, ...Object.values(modes)]
 const output = join(root, 'runtime')
 const git = (...args) => execFileSync('git', ['-C', upstream, ...args], { encoding: 'utf8' }).trim()
 
-// acdev dev watches runtime/. Keep a verified build read-only until an input or output changes.
-async function fingerprint(paths) {
-  const hash = createHash('sha256')
-  async function visit(path) {
-    const file = join(root, path)
-    hash.update(path + '\0')
-    if ((await stat(file)).isDirectory()) {
-      for (const name of (await readdir(file)).sort()) await visit(join(path, name))
-    } else {
-      const content = createHash('sha256')
-      for await (const chunk of createReadStream(file)) content.update(chunk)
-      hash.update(content.digest())
-    }
-  }
-  for (const path of paths) await visit(path)
-  return hash.digest('hex')
-}
-
 if (git('rev-parse', 'HEAD') !== revision || git('status', '--porcelain', '--untracked-files=no')) {
   throw new Error('Initialize the clean, pinned Twenty v0.31.3 submodule before building.')
 }
 const scratch = join(root, '.cache')
-const stamp = join(scratch, 'twenty-build.sha256')
-const inputs = await fingerprint(['bun.lock', 'package.json', 'icon.png', 'patches', 'scripts', 'src'])
-const products = ['runtime/twenty.tar.gz', 'runtime/entrypoints.mjs', 'runtime/twenty.sha256', 'build']
-try {
-  const [previousInputs, previousProducts] = (await readFile(stamp, 'utf8')).trim().split('\n')
-  if (inputs === previousInputs && await fingerprint(products) === previousProducts) {
-    console.log('Twenty archive and web assets are current.')
-    process.exit(0)
-  }
-} catch (error) {
-  if (error.code !== 'ENOENT') throw error
-}
 await mkdir(scratch, { recursive: true })
 await mkdir(output, { recursive: true })
 const stage = await mkdtemp(join(scratch, 'twenty-'))
@@ -147,8 +117,6 @@ try {
   const oldWeb = join(root, 'build')
   if (existsSync(oldWeb)) await rename(oldWeb, join(stage, 'previous-web'))
   await rename(web, oldWeb)
-  await writeFile(join(stage, 'stamp'), inputs + '\n' + await fingerprint(products) + '\n')
-  await rename(join(stage, 'stamp'), stamp)
 } finally {
   await rm(stage, { recursive: true, force: true })
 }

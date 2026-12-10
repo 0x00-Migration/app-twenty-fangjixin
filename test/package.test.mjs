@@ -8,7 +8,7 @@ test('the Dopame manifest opens Twenty and ships both services and the upstream 
   const config = JSON.parse(readFileSync(new URL('../acde.config.jsonc', import.meta.url), 'utf8').replace(/^ *\/\/.*$/gm, ''))
   assert.equal(config.id, 'twenty')
   assert.equal(config.framework, 'script')
-  assert.equal(config.backend.entry, 'server.ts')
+  assert.equal(config.backend.entry, 'dopame-server.mjs')
   assert.deepEqual(config.backend.files, ['runtime/native', 'runtime/twenty.tar.gz', 'runtime/twenty.sha256', 'LICENSE'])
 })
 

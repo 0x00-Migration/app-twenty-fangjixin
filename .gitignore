@@ -1,6 +1,9 @@
 node_modules/
 .acde/
-/runtime/
+/runtime/*
+!/runtime/entrypoints.mjs
+!/runtime/twenty.tar.gz
+!/runtime/twenty.sha256
 /build/
 .build/
 /.cache/
